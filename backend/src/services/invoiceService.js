@@ -38,6 +38,7 @@ const buildInvoiceData = async (companyId, invoiceData) => {
       productId: product._id,
       productName: product.name,
       reference: product.reference || '',
+      unit: itemInput.unit || product.unit || 'unit',
       originCountry: product.originCountry || itemInput.originCountry || 'USA',
       description: itemInput.description || product.description || '',
       quantity: Number(itemInput.quantity),

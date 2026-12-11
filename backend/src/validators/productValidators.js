@@ -7,6 +7,8 @@ const createProductValidator = [
   body('vatRate').optional().isFloat({ min: 0 }).withMessage('VAT rate must be a non-negative number'),
   body('stockQuantity').optional().isFloat().withMessage('Stock quantity must be a number'),
   body('minStockLevel').optional().isFloat({ min: 0 }).withMessage('Min stock level must be a non-negative number'),
+  body('trackStock').optional().isBoolean().withMessage('trackStock must be a boolean'),
+  body('unit').optional().isString().trim(),
   body('reference').optional().trim(),
   body('barcode').optional().trim()
 ];
@@ -17,7 +19,9 @@ const updateProductValidator = [
   body('purchasePrice').optional().isFloat({ min: 0 }).withMessage('Purchase price must be a non-negative number'),
   body('vatRate').optional().isFloat({ min: 0 }).withMessage('VAT rate must be a non-negative number'),
   body('stockQuantity').optional().isFloat().withMessage('Stock quantity must be a number'),
-  body('minStockLevel').optional().isFloat({ min: 0 }).withMessage('Min stock level must be a non-negative number')
+  body('minStockLevel').optional().isFloat({ min: 0 }).withMessage('Min stock level must be a non-negative number'),
+  body('trackStock').optional().isBoolean().withMessage('trackStock must be a boolean'),
+  body('unit').optional().isString().trim()
 ];
 
 module.exports = {

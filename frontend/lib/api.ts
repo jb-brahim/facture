@@ -54,7 +54,10 @@ async function apiRequest<T = any>(
 
     const data = await res.json();
     if (!res.ok) {
-      throw new Error(data.message || `Request failed with status ${res.status}`);
+      const errorDetails = Array.isArray(data.errors) && data.errors.length > 0
+        ? `: ${data.errors.map((e: any) => e.message).filter(Boolean).join(', ')}`
+        : '';
+      throw new Error(`${data.message || `Request failed with status ${res.status}`}${errorDetails}`);
     }
     return data;
   } catch (error: any) {
@@ -139,6 +142,7 @@ export const productApi = {
     vatRate?: number;
     stockQuantity?: number;
     minStockLevel?: number;
+    trackStock?: boolean;
     unit?: string;
     originCountry?: string;
   }) => apiRequest('/products', { method: 'POST', body: JSON.stringify(payload) }),

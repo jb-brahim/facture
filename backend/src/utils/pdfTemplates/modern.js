@@ -33,7 +33,7 @@ const renderModernPDF = (doc, data) => {
     doc.fillColor('#FFFFFF').fontSize(9)
        .text('Réf / SKU', 60, y + 5, { width: 75 })
        .text('Article', 140, y + 5, { width: 145 })
-       .text('Origine', 290, y + 5, { width: 45, align: 'center' })
+       .text('Unité', 290, y + 5, { width: 45, align: 'center' })
        .text('Qté', 340, y + 5, { width: 30, align: 'right' })
        .text('Prix Unit', 375, y + 5, { width: 55, align: 'right' })
        .text('TVA', 435, y + 5, { width: 35, align: 'right' })
@@ -42,7 +42,7 @@ const renderModernPDF = (doc, data) => {
     doc.fillColor('#FFFFFF').fontSize(9)
        .text('Réf / SKU', 60, y + 5, { width: 85 })
        .text('Article', 155, y + 5, { width: 185 })
-       .text('Origine', 345, y + 5, { width: 45, align: 'center' })
+       .text('Unité', 345, y + 5, { width: 45, align: 'center' })
        .text('Qté', 395, y + 5, { width: 35, align: 'right' })
        .text('Prix Unit', 435, y + 5, { width: 55, align: 'right' })
        .text('Total HT', 495, y + 5, { width: 50, align: 'right' });
@@ -52,10 +52,11 @@ const renderModernPDF = (doc, data) => {
   doc.fillColor('#2C3E50');
   invoice.items.forEach(item => {
     const refStr = item.reference || '—';
+    const unitStr = item.unit || item.productId?.unit || 'unit';
     if (applyVat) {
       doc.text(refStr, 60, y, { width: 75 })
          .text(item.productName, 140, y, { width: 145 })
-         .text(item.originCountry || 'USA', 290, y, { width: 45, align: 'center' })
+         .text(unitStr, 290, y, { width: 45, align: 'center' })
          .text(item.quantity.toString(), 340, y, { width: 30, align: 'right' })
          .text(item.unitPrice.toFixed(3), 375, y, { width: 55, align: 'right' })
          .text(`${item.vatRate}%`, 435, y, { width: 35, align: 'right' })
@@ -63,7 +64,7 @@ const renderModernPDF = (doc, data) => {
     } else {
       doc.text(refStr, 60, y, { width: 85 })
          .text(item.productName, 155, y, { width: 185 })
-         .text(item.originCountry || 'USA', 345, y, { width: 45, align: 'center' })
+         .text(unitStr, 345, y, { width: 45, align: 'center' })
          .text(item.quantity.toString(), 395, y, { width: 35, align: 'right' })
          .text(item.unitPrice.toFixed(3), 435, y, { width: 55, align: 'right' })
          .text(`${item.lineHT.toFixed(3)} ${currency}`, 495, y, { width: 50, align: 'right' });

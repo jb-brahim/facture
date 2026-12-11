@@ -10,7 +10,7 @@ const renderSimplePDF = require('../utils/pdfTemplates/simple');
  * Generate PDF buffer / stream for invoice
  */
 const generateInvoicePDF = async (invoiceId, companyId) => {
-  const invoice = await Invoice.findOne({ _id: invoiceId, companyId });
+  const invoice = await Invoice.findOne({ _id: invoiceId, companyId }).populate('items.productId', 'unit');
   if (!invoice) {
     throw new Error('Invoice not found');
   }

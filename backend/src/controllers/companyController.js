@@ -8,7 +8,7 @@ const getCompany = async (req, res, next) => {
   try {
     const company = await Company.findById(req.companyId);
     if (!company) {
-      return sendError(res, 'Company profile not found', 44);
+      return sendError(res, 'Company profile not found', 404);
     }
     return sendSuccess(res, company, 'Company profile retrieved');
   } catch (error) {

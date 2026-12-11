@@ -14,7 +14,7 @@ const deductStockForInvoice = async (invoice, companyId, userId) => {
       throw new Error(`Product "${item.productName}" not found for this company`);
     }
 
-    if (product.stockQuantity < item.quantity) {
+    if (product.trackStock && product.stockQuantity < item.quantity) {
       throw new Error(
         `Insufficient stock for product "${item.productName}". Available: ${product.stockQuantity}, Requested: ${item.quantity}`
       );
@@ -22,9 +22,12 @@ const deductStockForInvoice = async (invoice, companyId, userId) => {
 
     const previousQuantity = product.stockQuantity;
 
-    // 2. Atomic update to prevent race conditions
+    // 2. Atomic update to prevent race conditions when strict stock tracking is enabled
+    const stockFilter = product.trackStock
+      ? { _id: item.productId, companyId, stockQuantity: { $gte: item.quantity } }
+      : { _id: item.productId, companyId };
     const updatedProduct = await Product.findOneAndUpdate(
-      { _id: item.productId, companyId, stockQuantity: { $gte: item.quantity } },
+      stockFilter,
       { $inc: { stockQuantity: -item.quantity } },
       { new: true }
     );

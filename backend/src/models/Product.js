@@ -54,9 +54,14 @@ const productSchema = new mongoose.Schema(
       type: Number,
       default: 5
     },
+    trackStock: {
+      type: Boolean,
+      default: false
+    },
     unit: {
       type: String,
-      default: 'unit'
+      default: 'unit',
+      trim: true
     },
     originCountry: {
       type: String,

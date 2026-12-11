@@ -288,4 +288,85 @@ describe('Invoicing & Billing Management System Integration Tests', () => {
       expect(dashRes.body.data.paidInvoices).toBe(1);
     });
   });
+
+  describe('4. Company Profile Update Validation', () => {
+    it('should allow updating company profile with empty optional email and reject invalid email', async () => {
+      await setupCompaniesAndUsers();
+
+      const emptyEmailRes = await request(app)
+        .put('/api/company')
+        .set('Authorization', `Bearer ${tokenA}`)
+        .send({
+          name: 'Company Alpha Updated',
+          email: '',
+          defaultVatRate: 0,
+          invoicePrefix: 'FACT'
+        });
+
+      expect(emptyEmailRes.statusCode).toBe(200);
+      expect(emptyEmailRes.body.data.name).toBe('Company Alpha Updated');
+      expect(emptyEmailRes.body.data.defaultVatRate).toBe(0);
+      expect(emptyEmailRes.body.data.invoicePrefix).toBe('FACT');
+
+      const invalidEmailRes = await request(app)
+        .put('/api/company')
+        .set('Authorization', `Bearer ${tokenA}`)
+        .send({
+          name: 'Company Alpha Updated',
+          email: 'not-an-email'
+        });
+
+      expect(invalidEmailRes.statusCode).toBe(400);
+      expect(invalidEmailRes.body.message).toBe('Validation Failed');
+    });
+  });
+
+  describe('5. Product Unit Snapshot & PDF Generation Without Initial Stock', () => {
+    it('should snapshot product unit onto invoice items and finalize without initial stock', async () => {
+      await setupCompaniesAndUsers();
+
+      const custRes = await request(app)
+        .post('/api/customers')
+        .set('Authorization', `Bearer ${tokenA}`)
+        .send({ name: 'Unit Test Client' });
+      const customerId = custRes.body.data._id;
+
+      const prodRes = await request(app)
+        .post('/api/products')
+        .set('Authorization', `Bearer ${tokenA}`)
+        .send({
+          name: 'Olive Oil',
+          reference: 'OIL-01',
+          unit: 'L',
+          sellingPrice: 25,
+          vatRate: 19,
+          trackStock: false
+        });
+      expect(prodRes.statusCode).toBe(201);
+      expect(prodRes.body.data.unit).toBe('L');
+
+      const invRes = await request(app)
+        .post('/api/invoices')
+        .set('Authorization', `Bearer ${tokenA}`)
+        .send({
+          customerId,
+          dueDate: '2026-12-31',
+          items: [{ productId: prodRes.body.data._id, quantity: 2 }]
+        });
+      expect(invRes.statusCode).toBe(201);
+      expect(invRes.body.data.items[0].unit).toBe('L');
+
+      const finRes = await request(app)
+        .post(`/api/invoices/${invRes.body.data._id}/finalize`)
+        .set('Authorization', `Bearer ${tokenA}`);
+      expect(finRes.statusCode).toBe(200);
+      expect(finRes.body.data.status).toBe('finalized');
+
+      const pdfRes = await request(app)
+        .get(`/api/invoices/${invRes.body.data._id}/pdf`)
+        .set('Authorization', `Bearer ${tokenA}`);
+      expect(pdfRes.statusCode).toBe(200);
+      expect(pdfRes.headers['content-type']).toBe('application/pdf');
+    });
+  });
 });

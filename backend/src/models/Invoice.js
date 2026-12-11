@@ -18,6 +18,11 @@ const invoiceItemSchema = new mongoose.Schema({
     type: String,
     default: ''
   },
+  unit: {
+    type: String,
+    default: 'unit',
+    trim: true
+  },
   originCountry: {
     type: String,
     default: 'USA'

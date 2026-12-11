@@ -15,7 +15,7 @@ const renderSimplePDF = (doc, data) => {
   let y = 140;
   doc.fontSize(9)
      .text('Item', 50, y, { width: 180 })
-     .text('Origin', 235, y, { width: 55, align: 'center' })
+     .text('Unit', 235, y, { width: 55, align: 'center' })
      .text('Qty', 295, y, { width: 40, align: 'right' })
      .text('Price', 340, y, { width: 65, align: 'right' })
      .text('Total', 410, y, { width: 110, align: 'right' });
@@ -25,8 +25,9 @@ const renderSimplePDF = (doc, data) => {
   y += 10;
 
   invoice.items.forEach(item => {
+    const unitStr = item.unit || item.productId?.unit || 'unit';
     doc.text(item.productName, 50, y, { width: 180 })
-       .text(item.originCountry || 'USA', 235, y, { width: 55, align: 'center' })
+       .text(unitStr, 235, y, { width: 55, align: 'center' })
        .text(item.quantity.toString(), 295, y, { width: 40, align: 'right' })
        .text(item.unitPrice.toFixed(3), 340, y, { width: 65, align: 'right' })
        .text(`${item.lineHT.toFixed(3)} ${currency}`, 410, y, { width: 110, align: 'right' });

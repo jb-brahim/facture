@@ -63,202 +63,20 @@ function formatCurrency(amount: number | string = 0, currency = 'TND'): string {
   return `${num.toLocaleString('en-US', { minimumFractionDigits: decimals, maximumFractionDigits: decimals })} ${currency}`
 }
 
-const WORLD_COUNTRIES = [
-  { code: 'USA', name: 'USA (America)', flag: '🇺🇸' },
-  { code: 'Japan', name: 'Japan', flag: '🇯🇵' },
-  { code: 'Germany', name: 'Germany', flag: '🇩🇪' },
-  { code: 'France', name: 'France', flag: '🇫🇷' },
-  { code: 'Tunisia', name: 'Tunisia', flag: '🇹🇳' },
-  { code: 'China', name: 'China', flag: '🇨🇳' },
-  { code: 'Afghanistan', name: 'Afghanistan', flag: '🇦🇫' },
-  { code: 'Albania', name: 'Albania', flag: '🇦🇱' },
-  { code: 'Algeria', name: 'Algeria', flag: '🇩🇿' },
-  { code: 'Andorra', name: 'Andorra', flag: '🇦🇩' },
-  { code: 'Angola', name: 'Angola', flag: '🇦🇴' },
-  { code: 'Argentina', name: 'Argentina', flag: '🇦🇷' },
-  { code: 'Armenia', name: 'Armenia', flag: '🇦🇲' },
-  { code: 'Australia', name: 'Australia', flag: '🇦🇺' },
-  { code: 'Austria', name: 'Austria', flag: '🇦🇹' },
-  { code: 'Azerbaijan', name: 'Azerbaijan', flag: '🇦🇿' },
-  { code: 'Bahrain', name: 'Bahrain', flag: '🇧🇭' },
-  { code: 'Bangladesh', name: 'Bangladesh', flag: '🇧🇩' },
-  { code: 'Belarus', name: 'Belarus', flag: '🇧🇾' },
-  { code: 'Belgium', name: 'Belgium', flag: '🇧🇪' },
-  { code: 'Bolivia', name: 'Bolivia', flag: '🇧🇴' },
-  { code: 'Bosnia', name: 'Bosnia & Herzegovina', flag: '🇧🇦' },
-  { code: 'Brazil', name: 'Brazil', flag: '🇧🇷' },
-  { code: 'Bulgaria', name: 'Bulgaria', flag: '🇧🇬' },
-  { code: 'Canada', name: 'Canada', flag: '🇨🇦' },
-  { code: 'Chile', name: 'Chile', flag: '🇨🇱' },
-  { code: 'Colombia', name: 'Colombia', flag: '🇨🇴' },
-  { code: 'Costa Rica', name: 'Costa Rica', flag: '🇨🇷' },
-  { code: 'Croatia', name: 'Croatia', flag: '🇭🇷' },
-  { code: 'Cyprus', name: 'Cyprus', flag: '🇨🇾' },
-  { code: 'Czech Republic', name: 'Czech Republic', flag: '🇨🇿' },
-  { code: 'Denmark', name: 'Denmark', flag: '🇩🇰' },
-  { code: 'Egypt', name: 'Egypt', flag: '🇪🇬' },
-  { code: 'Estonia', name: 'Estonia', flag: '🇪🇪' },
-  { code: 'Finland', name: 'Finland', flag: '🇫🇮' },
-  { code: 'Georgia', name: 'Georgia', flag: '🇬🇪' },
-  { code: 'Ghana', name: 'Ghana', flag: '🇬🇭' },
-  { code: 'Greece', name: 'Greece', flag: '🇬🇷' },
-  { code: 'Hong Kong', name: 'Hong Kong', flag: '🇭🇰' },
-  { code: 'Hungary', name: 'Hungary', flag: '🇭🇺' },
-  { code: 'Iceland', name: 'Iceland', flag: '🇮🇸' },
-  { code: 'India', name: 'India', flag: '🇮🇳' },
-  { code: 'Indonesia', name: 'Indonesia', flag: '🇮🇩' },
-  { code: 'Iran', name: 'Iran', flag: '🇮🇷' },
-  { code: 'Iraq', name: 'Iraq', flag: '🇮🇶' },
-  { code: 'Ireland', name: 'Ireland', flag: '🇮🇪' },
-  { code: 'Israel', name: 'Israel', flag: '🇮🇱' },
-  { code: 'Italy', name: 'Italy', flag: '🇮🇹' },
-  { code: 'Jordan', name: 'Jordan', flag: '🇯🇴' },
-  { code: 'Kazakhstan', name: 'Kazakhstan', flag: '🇰🇿' },
-  { code: 'Kenya', name: 'Kenya', flag: '🇰🇪' },
-  { code: 'Kuwait', name: 'Kuwait', flag: '🇰🇼' },
-  { code: 'Lebanon', name: 'Lebanon', flag: '🇱🇧' },
-  { code: 'Libya', name: 'Libya', flag: '🇱🇾' },
-  { code: 'Luxembourg', name: 'Luxembourg', flag: '🇱🇺' },
-  { code: 'Malaysia', name: 'Malaysia', flag: '🇲🇾' },
-  { code: 'Malta', name: 'Malta', flag: '🇲🇹' },
-  { code: 'Mexico', name: 'Mexico', flag: '🇲🇽' },
-  { code: 'Monaco', name: 'Monaco', flag: '🇲🇨' },
-  { code: 'Morocco', name: 'Morocco', flag: '🇲🇦' },
-  { code: 'Netherlands', name: 'Netherlands', flag: '🇳🇱' },
-  { code: 'New Zealand', name: 'New Zealand', flag: '🇳🇿' },
-  { code: 'Nigeria', name: 'Nigeria', flag: '🇳🇬' },
-  { code: 'Norway', name: 'Norway', flag: '🇳🇴' },
-  { code: 'Oman', name: 'Oman', flag: '🇴🇲' },
-  { code: 'Pakistan', name: 'Pakistan', flag: '🇵🇰' },
-  { code: 'Palestine', name: 'Palestine', flag: '🇵🇸' },
-  { code: 'Peru', name: 'Peru', flag: '🇵🇪' },
-  { code: 'Philippines', name: 'Philippines', flag: '🇵🇭' },
-  { code: 'Poland', name: 'Poland', flag: '🇵🇱' },
-  { code: 'Portugal', name: 'Portugal', flag: '🇵🇹' },
-  { code: 'Qatar', name: 'Qatar', flag: '🇶🇦' },
-  { code: 'Romania', name: 'Romania', flag: '🇷🇴' },
-  { code: 'Russia', name: 'Russia', flag: '🇷🇺' },
-  { code: 'Saudi Arabia', name: 'Saudi Arabia', flag: '🇸🇦' },
-  { code: 'Senegal', name: 'Senegal', flag: '🇸🇳' },
-  { code: 'Serbia', name: 'Serbia', flag: '🇷🇸' },
-  { code: 'Singapore', name: 'Singapore', flag: '🇸🇬' },
-  { code: 'Slovakia', name: 'Slovakia', flag: '🇸🇰' },
-  { code: 'Slovenia', name: 'Slovenia', flag: '🇸🇮' },
-  { code: 'South Africa', name: 'South Africa', flag: '🇿🇦' },
-  { code: 'South Korea', name: 'South Korea', flag: '🇰🇷' },
-  { code: 'Spain', name: 'Spain', flag: '🇪🇸' },
-  { code: 'Sweden', name: 'Sweden', flag: '🇸🇪' },
-  { code: 'Switzerland', name: 'Switzerland', flag: '🇨🇭' },
-  { code: 'Taiwan', name: 'Taiwan', flag: '🇹🇼' },
-  { code: 'Thailand', name: 'Thailand', flag: '🇹🇭' },
-  { code: 'Turkey', name: 'Turkey', flag: '🇹🇷' },
-  { code: 'Ukraine', name: 'Ukraine', flag: '🇺🇦' },
-  { code: 'UAE', name: 'United Arab Emirates', flag: '🇦🇪' },
-  { code: 'UK', name: 'United Kingdom', flag: '🇬🇧' },
-  { code: 'Uruguay', name: 'Uruguay', flag: '🇺🇾' },
-  { code: 'Uzbekistan', name: 'Uzbekistan', flag: '🇺🇿' },
-  { code: 'Vietnam', name: 'Vietnam', flag: '🇻🇳' },
+const PRODUCT_UNIT_SUGGESTIONS = [
+  'unit',
+  'piece',
+  'kg',
+  'g',
+  'L',
+  'm',
+  'm²',
+  'box',
+  'pack',
+  'hour',
+  'day',
+  'service',
 ]
-
-function getCountryDisplay(codeOrName: string) {
-  if (!codeOrName) return '🇺🇸 USA (America)'
-  const match = WORLD_COUNTRIES.find(
-    (c) => c.code.toLowerCase() === codeOrName.toLowerCase() || c.name.toLowerCase().includes(codeOrName.toLowerCase())
-  )
-  if (match) return `${match.flag} ${match.name}`
-  return `🌐 ${codeOrName}`
-}
-
-function CountrySelectPopover({
-  value,
-  onChange,
-}: {
-  value: string
-  onChange: (val: string) => void
-}) {
-  const [isOpen, setIsOpen] = useState(false)
-  const [search, setSearch] = useState('')
-  const containerRef = React.useRef<HTMLDivElement | null>(null)
-
-  useEffect(() => {
-    const handleClickOutside = (e: MouseEvent) => {
-      if (containerRef.current && !containerRef.current.contains(e.target as Node)) {
-        setIsOpen(false)
-      }
-    }
-    document.addEventListener('mousedown', handleClickOutside)
-    return () => document.removeEventListener('mousedown', handleClickOutside)
-  }, [])
-
-  const filteredCountries = WORLD_COUNTRIES.filter(
-    (c) =>
-      c.name.toLowerCase().includes(search.toLowerCase()) ||
-      c.code.toLowerCase().includes(search.toLowerCase())
-  )
-
-  const selectedCountry = WORLD_COUNTRIES.find(
-    (c) => c.code.toLowerCase() === (value || '').toLowerCase()
-  ) || { code: value || 'USA', name: value || 'USA (America)', flag: '🇺🇸' }
-
-  return (
-    <div ref={containerRef} className="relative mt-1 w-full">
-      <button
-        type="button"
-        onClick={() => setIsOpen(!isOpen)}
-        className="flex w-full items-center justify-between rounded-xl border border-slate-200 bg-white p-3 text-sm font-medium text-slate-800 shadow-xs hover:border-slate-300 focus:border-indigo-500 focus:outline-none focus:ring-1 focus:ring-indigo-500"
-      >
-        <span className="truncate">
-          {selectedCountry.flag} {selectedCountry.name}
-        </span>
-        <ChevronDown className={`size-4 text-slate-400 transition-transform ${isOpen ? 'rotate-180' : ''}`} />
-      </button>
-
-      {isOpen && (
-        <div className="absolute left-0 top-full z-50 mt-1.5 w-full rounded-xl border border-slate-200 bg-white p-2 shadow-xl ring-1 ring-black/5 animate-in fade-in-50 zoom-in-95">
-          <div className="relative mb-2">
-            <Search className="absolute left-2.5 top-2.5 size-3.5 text-slate-400" />
-            <input
-              type="text"
-              autoFocus
-              placeholder="Search country..."
-              value={search}
-              onChange={(e: React.ChangeEvent<HTMLInputElement>) => setSearch(e.target.value)}
-              className="w-full rounded-lg border border-slate-200 pl-8 pr-3 py-1.5 text-xs text-slate-800 outline-none focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500"
-            />
-          </div>
-
-          <div className="max-h-48 overflow-y-auto space-y-0.5 pr-1">
-            {filteredCountries.map((c) => (
-              <button
-                key={c.code}
-                type="button"
-                onClick={() => {
-                  onChange(c.code)
-                  setIsOpen(false)
-                  setSearch('')
-                }}
-                className={`flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-xs transition-colors text-left ${
-                  (value || '').toLowerCase() === c.code.toLowerCase()
-                    ? 'bg-indigo-50 font-semibold text-indigo-700'
-                    : 'text-slate-700 hover:bg-slate-100'
-                }`}
-              >
-                <span>{c.flag}</span>
-                <span className="flex-1 truncate">{c.name}</span>
-                {(value || '').toLowerCase() === c.code.toLowerCase() && (
-                  <span className="text-xs font-bold text-indigo-600">✓</span>
-                )}
-              </button>
-            ))}
-            {filteredCountries.length === 0 && (
-              <p className="p-3 text-center text-xs text-slate-400">No country found</p>
-            )}
-          </div>
-        </div>
-      )}
-    </div>
-  )
-}
 
 function CustomerSelectPopover({
   customers,
@@ -517,7 +335,7 @@ function ProductSelectPopover({
                   <span>{p.name}</span>
                 </div>
                 <div className="text-[11px] text-slate-400">
-                  {formatCurrency(p.sellingPrice, currency)} • Stock: {p.stockQuantity}
+                  {formatCurrency(p.sellingPrice, currency)} • Unit: {p.unit || 'unit'}
                 </div>
               </div>
               {value === p._id && <span className="text-xs font-bold text-indigo-600">✓</span>}
@@ -690,10 +508,9 @@ export default function InvoicingApp() {
   const [activeLineItemIdx, setActiveLineItemIdx] = useState<number | null>(null)
 
   // New Invoice Form State
+  const [todayLabel, setTodayLabel] = useState('')
   const [selectedCustomerId, setSelectedCustomerId] = useState('')
-  const [invoiceDueDate, setInvoiceDueDate] = useState(
-    new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toISOString().split('T')[0]
-  )
+  const [invoiceDueDate, setInvoiceDueDate] = useState('')
   const [invoiceTerms, setInvoiceTerms] = useState('30 days')
   const [applyVat, setApplyVat] = useState(true)
   const [invoiceItems, setInvoiceItems] = useState<Array<{ productId: string; quantity: number; unitPrice: number; discount: number }>>([
@@ -710,9 +527,8 @@ export default function InvoicingApp() {
   // New Product Form State
   const [newProdName, setNewProdName] = useState('')
   const [newProdRef, setNewProdRef] = useState('')
-  const [newProdOrigin, setNewProdOrigin] = useState('USA')
+  const [newProdUnit, setNewProdUnit] = useState('unit')
   const [newProdPrice, setNewProdPrice] = useState('10.000')
-  const [newProdStock, setNewProdStock] = useState('20')
   const [newProdVat, setNewProdVat] = useState('19')
 
   // Payment Form State
@@ -772,6 +588,10 @@ export default function InvoicingApp() {
   }, [])
 
   useEffect(() => {
+    setTodayLabel(
+      new Date().toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' })
+    )
+    setInvoiceDueDate(new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toISOString().split('T')[0])
     checkAuth()
   }, [checkAuth])
 
@@ -971,16 +791,17 @@ export default function InvoicingApp() {
     e.preventDefault()
     setIsSubmitting(true)
     try {
+      const parsedVat = parseFloat(compVatRate)
       const res = await companyApi.update({
-        name: compName,
-        taxId: compTaxId,
-        email: compEmail,
-        phone: compPhone,
-        address: compAddress,
-        city: compCity,
+        name: compName.trim(),
+        taxId: compTaxId.trim(),
+        email: compEmail.trim(),
+        phone: compPhone.trim(),
+        address: compAddress.trim(),
+        city: compCity.trim(),
         defaultCurrency: compCurrency,
-        defaultVatRate: parseFloat(compVatRate) || 19,
-        invoicePrefix: compPrefix,
+        defaultVatRate: Number.isNaN(parsedVat) ? 19 : parsedVat,
+        invoicePrefix: compPrefix.trim(),
       })
       if (res.data) {
         setCompany(res.data)
@@ -1061,10 +882,9 @@ export default function InvoicingApp() {
     setEditingProductId(prod._id)
     setNewProdName(prod.name || '')
     setNewProdRef(prod.reference || '')
-    setNewProdOrigin(prod.originCountry || 'USA')
+    setNewProdUnit(prod.unit || 'unit')
     setNewProdPrice(prod.sellingPrice ? prod.sellingPrice.toString() : '0')
-    setNewProdStock(prod.stockQuantity ? prod.stockQuantity.toString() : '0')
-    setNewProdVat(prod.vatRate ? prod.vatRate.toString() : '19')
+    setNewProdVat(prod.vatRate !== undefined && prod.vatRate !== null ? prod.vatRate.toString() : '19')
     setShowNewProductModal(true)
   }
 
@@ -1085,13 +905,14 @@ export default function InvoicingApp() {
     if (!newProdName) return
     setIsSubmitting(true)
     try {
+      const parsedVat = parseFloat(newProdVat)
       const payload = {
         name: newProdName,
         reference: newProdRef,
-        originCountry: newProdOrigin,
+        unit: newProdUnit.trim() || 'unit',
         sellingPrice: parseFloat(newProdPrice) || 0,
-        stockQuantity: parseFloat(newProdStock) || 0,
-        vatRate: parseFloat(newProdVat) || 19,
+        vatRate: Number.isNaN(parsedVat) ? 19 : parsedVat,
+        trackStock: false,
       }
       let savedProd: any = null
       if (editingProductId) {
@@ -1105,9 +926,8 @@ export default function InvoicingApp() {
       setEditingProductId(null)
       setNewProdName('')
       setNewProdRef('')
-      setNewProdOrigin('USA')
+      setNewProdUnit('unit')
       setNewProdPrice('10.000')
-      setNewProdStock('20')
       if (savedProd && savedProd._id && activeLineItemIdx !== null) {
         const copy = [...invoiceItems]
         if (copy[activeLineItemIdx]) {
@@ -1339,7 +1159,7 @@ export default function InvoicingApp() {
           {/* HEADER BAR */}
           <div className="mb-8 flex flex-wrap items-end justify-between gap-4">
             <div>
-              <p className="mb-1 text-sm font-medium text-indigo-600">{new Date().toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' })}</p>
+              <p className="mb-1 text-sm font-medium text-indigo-600">{todayLabel || '\u00A0'}</p>
               <h1 className="text-2xl font-bold tracking-tight text-slate-900 sm:text-3xl">
                 {active === 'Overview' ? `Welcome, ${user?.name || 'Partner'}` : active}
               </h1>
@@ -1784,8 +1604,8 @@ export default function InvoicingApp() {
           {active === 'Products' && (
             <div className="rounded-xl border border-slate-200/80 bg-white shadow-sm">
               <div className="flex items-center justify-between border-b border-slate-100 p-5">
-                <h2 className="font-semibold text-slate-900">Product Catalog & Inventory ({products.length})</h2>
-                <Button onClick={() => { setEditingProductId(null); setNewProdName(''); setNewProdRef(''); setNewProdOrigin('USA'); setNewProdPrice('10.000'); setNewProdStock('20'); setNewProdVat('19'); setShowNewProductModal(true); }} className="bg-indigo-600 hover:bg-indigo-700">
+                <h2 className="font-semibold text-slate-900">Product Catalog ({products.length})</h2>
+                <Button onClick={() => { setEditingProductId(null); setNewProdName(''); setNewProdRef(''); setNewProdUnit('unit'); setNewProdPrice('10.000'); setNewProdVat('19'); setShowNewProductModal(true); }} className="bg-indigo-600 hover:bg-indigo-700">
                   <Plus className="size-4" /> Add Product
                 </Button>
               </div>
@@ -1795,11 +1615,9 @@ export default function InvoicingApp() {
                     <tr>
                       <th className="px-5 py-3">Product Name</th>
                       <th className="px-5 py-3">SKU / Ref</th>
-                      <th className="px-5 py-3">Origin</th>
+                      <th className="px-5 py-3">Unit</th>
                       <th className="px-5 py-3">Selling Price</th>
                       <th className="px-5 py-3">VAT %</th>
-                      <th className="px-5 py-3">In Stock</th>
-                      <th className="px-5 py-3">Status</th>
                       <th className="px-5 py-3 text-right">Actions</th>
                     </tr>
                   </thead>
@@ -1810,19 +1628,11 @@ export default function InvoicingApp() {
                         <td className="px-5 py-3.5 font-mono text-xs text-slate-500">{p.reference || '—'}</td>
                         <td className="px-5 py-3.5">
                           <span className="inline-flex items-center gap-1.5 rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-semibold text-slate-700">
-                            {getCountryDisplay(p.originCountry)}
+                            {p.unit || 'unit'}
                           </span>
                         </td>
                         <td className="px-5 py-3.5 font-semibold text-slate-900">{formatCurrency(p.sellingPrice, compCurrency || company?.defaultCurrency)}</td>
                         <td className="px-5 py-3.5 text-slate-600">{p.vatRate}%</td>
-                        <td className="px-5 py-3.5 font-bold text-slate-800">{p.stockQuantity}</td>
-                        <td className="px-5 py-3.5">
-                          {p.stockQuantity <= (p.minStockLevel || 5) ? (
-                            <span className="rounded bg-rose-50 px-2 py-0.5 text-xs font-medium text-rose-700">Low Stock</span>
-                          ) : (
-                            <span className="rounded bg-emerald-50 px-2 py-0.5 text-xs font-medium text-emerald-700">Available</span>
-                          )}
-                        </td>
                         <td className="px-5 py-3.5 text-right whitespace-nowrap">
                           <div className="flex items-center justify-end gap-1.5">
                             <Button
@@ -2088,9 +1898,8 @@ export default function InvoicingApp() {
                           setEditingProductId(null)
                           setNewProdName(initialName)
                           setNewProdRef('')
-                          setNewProdOrigin('USA')
+                          setNewProdUnit('unit')
                           setNewProdPrice('10.000')
-                          setNewProdStock('20')
                           setShowNewProductModal(true)
                         }}
                       />
@@ -2245,7 +2054,7 @@ export default function InvoicingApp() {
         <div className="fixed inset-0 z-[60] flex items-center justify-center bg-slate-900/50 p-4 backdrop-blur-xs">
           <form onSubmit={handleAddProduct} className="w-full max-w-xl rounded-2xl bg-white p-6 sm:p-8 shadow-2xl">
             <h2 className="text-xl font-bold text-slate-900">{editingProductId ? 'Edit Product' : 'Add New Product'}</h2>
-            <p className="text-xs text-slate-500 mt-1">Configure product pricing, origin country, and inventory levels</p>
+            <p className="text-xs text-slate-500 mt-1">Configure product pricing, unit, and VAT rate</p>
             <div className="mt-5 grid gap-4">
               <div>
                 <label className="text-xs font-semibold text-slate-600">Product Name *</label>
@@ -2290,21 +2099,20 @@ export default function InvoicingApp() {
                   />
                 </div>
               </div>
-              <div className="grid grid-cols-2 gap-4">
-                <div>
-                  <label className="text-xs font-semibold text-slate-600">Origin Country</label>
-                  <CountrySelectPopover value={newProdOrigin} onChange={(code) => setNewProdOrigin(code)} />
-                </div>
-                <div>
-                  <label className="text-xs font-semibold text-slate-600">Initial Stock</label>
-                  <input
-                    type="number"
-                    placeholder="Stock Qty"
-                    value={newProdStock}
-                    onChange={(e: any) => setNewProdStock(e.target.value)}
-                    className="mt-1 w-full rounded-xl border border-slate-200 p-3 text-sm font-medium focus:border-indigo-500 focus:outline-none focus:ring-1 focus:ring-indigo-500"
-                  />
-                </div>
+              <div>
+                <label className="text-xs font-semibold text-slate-600">Unit (Unité)</label>
+                <input
+                  list="product-unit-options"
+                  placeholder="e.g. unit, piece, kg, box, m, hour"
+                  value={newProdUnit}
+                  onChange={(e: any) => setNewProdUnit(e.target.value)}
+                  className="mt-1 w-full rounded-xl border border-slate-200 p-3 text-sm font-medium focus:border-indigo-500 focus:outline-none focus:ring-1 focus:ring-indigo-500"
+                />
+                <datalist id="product-unit-options">
+                  {PRODUCT_UNIT_SUGGESTIONS.map((u) => (
+                    <option key={u} value={u} />
+                  ))}
+                </datalist>
               </div>
             </div>
             <div className="mt-8 flex justify-end gap-3 border-t pt-4">
