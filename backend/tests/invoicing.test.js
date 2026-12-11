@@ -8,6 +8,7 @@ const Product = require('../src/models/Product');
 const Customer = require('../src/models/Customer');
 const Invoice = require('../src/models/Invoice');
 const StockMovement = require('../src/models/StockMovement');
+const { amountToFrenchWords } = require('../src/utils/numberToFrenchWords');
 
 let mongoServer;
 
@@ -437,6 +438,20 @@ describe('Invoicing & Billing Management System Integration Tests', () => {
         .get(`/api/invoices/${invoiceId}`)
         .set('Authorization', `Bearer ${tokenA}`);
       expect(getAfterDel.statusCode).toBe(404);
+    });
+  });
+
+  describe('7. French Amount-in-Words Helper', () => {
+    it('should convert TND amounts to French words accurately', () => {
+      expect(amountToFrenchWords(4982.968, 'TND')).toBe(
+        'quatre mille neuf cent quatre-vingt-deux Dinars et neuf cent soixante-huit millimes'
+      );
+      expect(amountToFrenchWords(34043.48, 'TND')).toBe(
+        'trente-quatre mille quarante-trois Dinars et quatre cent quatre-vingts millimes'
+      );
+      expect(amountToFrenchWords(1, 'TND')).toBe('un Dinar');
+      expect(amountToFrenchWords(80, 'TND')).toBe('quatre-vingts Dinars');
+      expect(amountToFrenchWords(71.5, 'TND')).toBe('soixante et onze Dinars et cinq cents millimes');
     });
   });
 });
