@@ -9,7 +9,8 @@ const {
   cancelInvoiceController,
   getInvoicePDF,
   getInvoicePayments,
-  deleteInvoice
+  deleteInvoice,
+  syncInvoiceController
 } = require('../controllers/invoiceController');
 const { createPayment } = require('../controllers/paymentController');
 const { protect } = require('../middleware/authMiddleware');
@@ -30,6 +31,7 @@ router.delete('/:id', deleteInvoice);
 
 router.post('/:id/finalize', finalizeInvoiceController);
 router.post('/:id/cancel', cancelInvoiceController);
+router.post('/:id/sync', syncInvoiceController);
 router.get('/:id/pdf', getInvoicePDF);
 router.get('/:id/payments', getInvoicePayments);
 

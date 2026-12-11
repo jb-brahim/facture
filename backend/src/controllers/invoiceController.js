@@ -186,7 +186,7 @@ const updateInvoice = async (req, res, next) => {
       { _id: req.params.id, companyId: req.companyId },
       { $set: updateFields },
       { new: true, runValidators: true }
-    );
+    ).populate('customerId', 'name companyName phone email taxId');
 
     return sendSuccess(res, updatedInvoice, 'Invoice updated successfully');
   } catch (error) {
@@ -290,6 +290,71 @@ const deleteInvoice = async (req, res, next) => {
   }
 };
 
+// @desc    Sync invoice items & customer with latest product/customer data
+// @route   POST /api/invoices/:id/sync
+// @access  Private
+const syncInvoiceController = async (req, res, next) => {
+  try {
+    const existingInvoice = await Invoice.findOne({
+      _id: req.params.id,
+      companyId: req.companyId
+    });
+
+    if (!existingInvoice) {
+      return sendError(res, 'Invoice not found', 404);
+    }
+
+    if (existingInvoice.status === 'cancelled') {
+      return sendError(res, 'Cannot sync a cancelled invoice.', 400);
+    }
+
+    // Strip snapshotted product fields so buildInvoiceData pulls the latest Product data
+    const freshItemsInput = existingInvoice.items.map((it) => ({
+      productId: it.productId,
+      quantity: it.quantity,
+      discount: it.discount || 0
+    }));
+
+    const { calculated } = await buildInvoiceData(req.companyId, {
+      customerId: existingInvoice.customerId,
+      items: freshItemsInput,
+      discount: existingInvoice.discount,
+      applyVat: existingInvoice.applyVat,
+      amountPaid: existingInvoice.amountPaid
+    });
+
+    const updateFields = {
+      items: calculated.items,
+      subtotalHT: calculated.subtotalHT,
+      discount: calculated.discount,
+      totalHT: calculated.totalHT,
+      vatTotal: calculated.vatTotal,
+      totalTTC: calculated.totalTTC,
+      amountDue: calculated.amountDue
+    };
+
+    if (existingInvoice.status === 'finalized') {
+      if (calculated.amountDue <= 0) {
+        updateFields.paymentStatus = 'paid';
+      } else if (existingInvoice.amountPaid > 0) {
+        updateFields.paymentStatus = 'partially_paid';
+      } else {
+        updateFields.paymentStatus = 'unpaid';
+      }
+    }
+
+    const syncedInvoice = await Invoice.findOneAndUpdate(
+      { _id: req.params.id, companyId: req.companyId },
+      { $set: updateFields },
+      { new: true, runValidators: true }
+    ).populate('customerId', 'name companyName phone email taxId');
+
+    return sendSuccess(res, syncedInvoice, 'Invoice synced with latest product & customer data');
+  } catch (error) {
+    next(error);
+  }
+};
+
 module.exports = {
   createInvoice,
   getInvoices,
@@ -299,5 +364,6 @@ module.exports = {
   cancelInvoiceController,
   getInvoicePDF,
   getInvoicePayments,
-  deleteInvoice
+  deleteInvoice,
+  syncInvoiceController
 };

@@ -36,8 +36,7 @@ describe('Invoicing & Billing Management System Integration Tests', () => {
   let userA, tokenA, companyAId;
   let userB, tokenB, companyBId;
 
-  const setupCompaniesAndUsers = async () => {
-    // Register Company A
+  const setupCompanyA = async () => {
     const resA = await request(app).post('/api/auth/register').send({
       companyName: 'Company Alpha',
       name: 'Alpha Owner',
@@ -48,6 +47,10 @@ describe('Invoicing & Billing Management System Integration Tests', () => {
     tokenA = resA.body.data.token;
     companyAId = resA.body.data.user.companyId;
     userA = resA.body.data.user;
+  };
+
+  const setupCompaniesAndUsers = async () => {
+    await setupCompanyA();
 
     // Register Company B
     const resB = await request(app).post('/api/auth/register').send({
@@ -291,7 +294,7 @@ describe('Invoicing & Billing Management System Integration Tests', () => {
 
   describe('4. Company Profile Update Validation', () => {
     it('should allow updating company profile with empty optional email and reject invalid email', async () => {
-      await setupCompaniesAndUsers();
+      await setupCompanyA();
 
       const emptyEmailRes = await request(app)
         .put('/api/company')
@@ -323,7 +326,7 @@ describe('Invoicing & Billing Management System Integration Tests', () => {
 
   describe('5. Product Unit Snapshot & PDF Generation Without Initial Stock', () => {
     it('should snapshot product unit onto invoice items and finalize without initial stock', async () => {
-      await setupCompaniesAndUsers();
+      await setupCompanyA();
 
       const custRes = await request(app)
         .post('/api/customers')
@@ -372,7 +375,7 @@ describe('Invoicing & Billing Management System Integration Tests', () => {
 
   describe('6. Update & Delete Finalized Invoice', () => {
     it('should update a finalized invoice (recalculating totals and applyVat) and delete it', async () => {
-      await setupCompaniesAndUsers();
+      await setupCompanyA();
 
       const custRes = await request(app)
         .post('/api/customers')
@@ -457,7 +460,7 @@ describe('Invoicing & Billing Management System Integration Tests', () => {
 
   describe('8. Reset Invoice Sequence Counter', () => {
     it('should reset nextInvoiceNumber to 1 via company settings', async () => {
-      await setupCompaniesAndUsers();
+      await setupCompanyA();
 
       const custRes = await request(app)
         .post('/api/customers')
@@ -493,6 +496,65 @@ describe('Invoicing & Billing Management System Integration Tests', () => {
         .post(`/api/invoices/${inv2.body.data._id}/finalize`)
         .set('Authorization', `Bearer ${tokenA}`);
       expect(fin2.body.data.invoiceNumber).toMatch(/-000001$/);
+    });
+  });
+
+  describe('9. Sync Invoice with Latest Product & Customer Data', () => {
+    it('should refresh an existing invoice with updated product price, name, unit and customer info', async () => {
+      await setupCompanyA();
+
+      const custRes = await request(app)
+        .post('/api/customers')
+        .set('Authorization', `Bearer ${tokenA}`)
+        .send({ name: 'Old Client Name' });
+      const customerId = custRes.body.data._id;
+
+      const prodRes = await request(app)
+        .post('/api/products')
+        .set('Authorization', `Bearer ${tokenA}`)
+        .send({
+          name: 'Old Paint Name',
+          reference: 'P-OLD',
+          unit: 'unit',
+          sellingPrice: 10,
+          vatRate: 19,
+          trackStock: false
+        });
+      const productId = prodRes.body.data._id;
+
+      const invRes = await request(app)
+        .post('/api/invoices')
+        .set('Authorization', `Bearer ${tokenA}`)
+        .send({
+          customerId,
+          applyVat: false,
+          items: [{ productId, quantity: 3 }]
+        });
+      const invoiceId = invRes.body.data._id;
+      expect(invRes.body.data.totalTTC).toBe(30);
+
+      // Update product and customer afterwards
+      await request(app)
+        .put(`/api/products/${productId}`)
+        .set('Authorization', `Bearer ${tokenA}`)
+        .send({ name: 'Updated Paint', reference: 'P-NEW', unit: 'm2', sellingPrice: 20 });
+      await request(app)
+        .put(`/api/customers/${customerId}`)
+        .set('Authorization', `Bearer ${tokenA}`)
+        .send({ name: 'Updated Client Name' });
+
+      // Sync invoice
+      const syncRes = await request(app)
+        .post(`/api/invoices/${invoiceId}/sync`)
+        .set('Authorization', `Bearer ${tokenA}`);
+
+      expect(syncRes.statusCode).toBe(200);
+      expect(syncRes.body.data.customerId.name).toBe('Updated Client Name');
+      expect(syncRes.body.data.items[0].productName).toBe('Updated Paint');
+      expect(syncRes.body.data.items[0].reference).toBe('P-NEW');
+      expect(syncRes.body.data.items[0].unit).toBe('m2');
+      expect(syncRes.body.data.items[0].unitPrice).toBe(20);
+      expect(syncRes.body.data.totalTTC).toBe(60);
     });
   });
 });

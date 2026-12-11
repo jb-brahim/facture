@@ -177,6 +177,7 @@ export const invoiceApi = {
   update: (id: string, payload: any) => apiRequest(`/invoices/${id}`, { method: 'PUT', body: JSON.stringify(payload) }),
   finalize: (id: string) => apiRequest(`/invoices/${id}/finalize`, { method: 'POST' }),
   cancel: (id: string) => apiRequest(`/invoices/${id}/cancel`, { method: 'POST' }),
+  sync: (id: string) => apiRequest(`/invoices/${id}/sync`, { method: 'POST' }),
   delete: (id: string) => apiRequest(`/invoices/${id}`, { method: 'DELETE' }),
   recordPayment: (invoiceId: string, payload: { amount: number; paymentMethod?: string; reference?: string; notes?: string }) =>
     apiRequest(`/invoices/${invoiceId}/payments`, { method: 'POST', body: JSON.stringify(payload) }),

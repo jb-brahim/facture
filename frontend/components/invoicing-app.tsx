@@ -511,6 +511,7 @@ export default function InvoicingApp() {
   const [editingProductId, setEditingProductId] = useState<string | null>(null)
   const [showPaymentModal, setShowPaymentModal] = useState<any>(null)
   const [isSubmitting, setIsSubmitting] = useState(false)
+  const [syncingInvoiceId, setSyncingInvoiceId] = useState<string | null>(null)
   const [activeLineItemIdx, setActiveLineItemIdx] = useState<number | null>(null)
 
   // New Invoice Form State
@@ -760,6 +761,20 @@ export default function InvoicingApp() {
       )
     }
     setShowNewInvoiceModal(true)
+  }
+
+  // Sync Invoice Handler (pulls latest product & customer data)
+  const handleSyncInvoice = async (inv: any) => {
+    setSyncingInvoiceId(inv._id)
+    try {
+      await invoiceApi.sync(inv._id)
+      showToast('Invoice synced with latest product & customer data!')
+      await loadWorkspaceData()
+    } catch (err: any) {
+      showToast(err.message || 'Failed to sync invoice', 'error')
+    } finally {
+      setSyncingInvoiceId(null)
+    }
   }
 
   // Delete Invoice Handler
@@ -1281,12 +1296,22 @@ export default function InvoicingApp() {
                           <td className="px-5 py-3.5 text-right whitespace-nowrap">
                             <div className="flex items-center justify-end gap-1.5">
                               {inv.status !== 'cancelled' && (
-                                <button
-                                  onClick={() => handleEditInvoice(inv)}
-                                  className="inline-flex items-center rounded-lg border border-indigo-200 bg-indigo-50/50 px-2.5 py-1 text-xs font-medium text-indigo-600 hover:bg-indigo-100 transition-colors"
-                                >
-                                  <Pencil className="size-3 mr-1" /> Edit
-                                </button>
+                                <>
+                                  <button
+                                    onClick={() => handleSyncInvoice(inv)}
+                                    disabled={syncingInvoiceId === inv._id}
+                                    title="Refresh with latest product & customer data"
+                                    className="inline-flex items-center rounded-lg border border-slate-200 bg-slate-50/70 px-2.5 py-1 text-xs font-medium text-slate-700 hover:bg-slate-100 disabled:opacity-50 transition-colors"
+                                  >
+                                    <RefreshCw className={`size-3 mr-1 ${syncingInvoiceId === inv._id ? 'animate-spin' : ''}`} /> Refresh
+                                  </button>
+                                  <button
+                                    onClick={() => handleEditInvoice(inv)}
+                                    className="inline-flex items-center rounded-lg border border-indigo-200 bg-indigo-50/50 px-2.5 py-1 text-xs font-medium text-indigo-600 hover:bg-indigo-100 transition-colors"
+                                  >
+                                    <Pencil className="size-3 mr-1" /> Edit
+                                  </button>
+                                </>
                               )}
                               {inv.status === 'draft' && (
                                 <button
@@ -1432,13 +1457,23 @@ export default function InvoicingApp() {
                         </button>
                         <div className="flex items-center gap-1">
                           {inv.status !== 'cancelled' && (
-                            <button
-                              onClick={() => handleEditInvoice(inv)}
-                              className="rounded-xl p-2 text-indigo-600 hover:bg-indigo-50 transition-colors"
-                              title="Edit Invoice"
-                            >
-                              <Pencil className="size-4" />
-                            </button>
+                            <>
+                              <button
+                                onClick={() => handleSyncInvoice(inv)}
+                                disabled={syncingInvoiceId === inv._id}
+                                className="rounded-xl p-2 text-slate-600 hover:bg-slate-100 disabled:opacity-50 transition-colors"
+                                title="Refresh with latest product & customer data"
+                              >
+                                <RefreshCw className={`size-4 ${syncingInvoiceId === inv._id ? 'animate-spin' : ''}`} />
+                              </button>
+                              <button
+                                onClick={() => handleEditInvoice(inv)}
+                                className="rounded-xl p-2 text-indigo-600 hover:bg-indigo-50 transition-colors"
+                                title="Edit Invoice"
+                              >
+                                <Pencil className="size-4" />
+                              </button>
+                            </>
                           )}
                           {inv.status === 'draft' && (
                             <button
@@ -1495,14 +1530,26 @@ export default function InvoicingApp() {
                           <td className="px-5 py-4 text-right whitespace-nowrap">
                             <div className="flex items-center justify-end gap-1.5">
                               {inv.status !== 'cancelled' && (
-                                <Button
-                                  size="sm"
-                                  variant="outline"
-                                  onClick={() => handleEditInvoice(inv)}
-                                  className="h-8 text-xs border-indigo-200 text-indigo-600 hover:bg-indigo-50 rounded-lg"
-                                >
-                                  <Pencil className="size-3.5 mr-1" /> Edit
-                                </Button>
+                                <>
+                                  <Button
+                                    size="sm"
+                                    variant="outline"
+                                    onClick={() => handleSyncInvoice(inv)}
+                                    disabled={syncingInvoiceId === inv._id}
+                                    title="Refresh with latest product & customer data"
+                                    className="h-8 text-xs border-slate-200 text-slate-700 hover:bg-slate-100 rounded-lg"
+                                  >
+                                    <RefreshCw className={`size-3.5 mr-1 ${syncingInvoiceId === inv._id ? 'animate-spin' : ''}`} /> Refresh
+                                  </Button>
+                                  <Button
+                                    size="sm"
+                                    variant="outline"
+                                    onClick={() => handleEditInvoice(inv)}
+                                    className="h-8 text-xs border-indigo-200 text-indigo-600 hover:bg-indigo-50 rounded-lg"
+                                  >
+                                    <Pencil className="size-3.5 mr-1" /> Edit
+                                  </Button>
+                                </>
                               )}
                               {inv.status === 'draft' && (
                                 <Button
