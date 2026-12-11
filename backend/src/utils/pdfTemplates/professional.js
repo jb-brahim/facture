@@ -5,6 +5,7 @@ const renderProfessionalPDF = (doc, data) => {
   const PAGE_LEFT = 50;
   const PAGE_WIDTH = 495; // Right edge = 545 (symmetric 50pt margins on A4)
   const PAGE_RIGHT = PAGE_LEFT + PAGE_WIDTH;
+  const PAGE_BOTTOM_LIMIT = 772;
 
   // --- TOP ACCENT BAR ---
   doc.rect(0, 0, 595.28, 8).fill('#1A2B4C');
@@ -38,20 +39,20 @@ const renderProfessionalPDF = (doc, data) => {
 
   // Right Aligned Invoice Header
   doc.font('Helvetica-Bold').fontSize(22).fillColor('#1A2B4C')
-    .text('FACTURE', 355, 34, { width: 190, align: 'right' });
+     .text('FACTURE', 355, 34, { width: 190, align: 'right' });
 
   doc.font('Helvetica-Bold').fontSize(9.5).fillColor('#1E293B')
-    .text(`Numéro : ${invoice.invoiceNumber || 'BROUILLON'}`, 355, 64, { width: 190, align: 'right' });
+     .text(`Numéro : ${invoice.invoiceNumber || 'BROUILLON'}`, 355, 64, { width: 190, align: 'right' });
 
   doc.font('Helvetica').fontSize(9.5).fillColor('#64748B')
-    .text(`Date : ${new Date(invoice.invoiceDate).toLocaleDateString('fr-FR')}`, 355, 80, { width: 190, align: 'right' });
+     .text(`Date : ${new Date(invoice.invoiceDate).toLocaleDateString('fr-FR')}`, 355, 80, { width: 190, align: 'right' });
 
   const rightY = 98;
   const headerBottom = Math.max(leftY, rightY) + 16;
 
   // Divider line
   doc.moveTo(PAGE_LEFT, headerBottom).lineTo(PAGE_RIGHT, headerBottom)
-    .strokeColor('#E2E8F0').lineWidth(1).stroke();
+     .strokeColor('#E2E8F0').lineWidth(1).stroke();
 
   // --- CLIENT CARD ---
   const billToY = headerBottom + 16;
@@ -93,140 +94,187 @@ const renderProfessionalPDF = (doc, data) => {
 
   // Card background, border & left navy accent bar
   doc.roundedRect(PAGE_LEFT, billToY, PAGE_WIDTH, cardHeight, 4)
-    .fillAndStroke('#F8FAFC', '#E2E8F0');
+     .fillAndStroke('#F8FAFC', '#E2E8F0');
   doc.rect(PAGE_LEFT, billToY, 4, cardHeight).fill('#1A2B4C');
 
   // Card text
   let cursorY = billToY + 11;
   doc.font('Helvetica-Bold').fontSize(8).fillColor('#64748B')
-    .text('CLIENT', innerLeft, cursorY, { characterSpacing: 0.8 });
+     .text('CLIENT', innerLeft, cursorY, { characterSpacing: 0.8 });
 
   cursorY += 13;
   doc.font('Helvetica-Bold').fontSize(11).fillColor('#0F172A')
-    .text(clientTitle, innerLeft, cursorY, { width: PAGE_WIDTH - cardPadX - 14 });
+     .text(clientTitle, innerLeft, cursorY, { width: PAGE_WIDTH - cardPadX - 14 });
 
   cursorY += titleHeight + 6;
   if (leftColLines) {
     doc.font('Helvetica').fontSize(9).fillColor('#334155')
-      .text(leftColLines, innerLeft, cursorY, { width: col1Width, lineGap: 2.5 });
+       .text(leftColLines, innerLeft, cursorY, { width: col1Width, lineGap: 2.5 });
   }
   if (rightColLines) {
     doc.font('Helvetica').fontSize(9).fillColor('#334155')
-      .text(rightColLines, col2X, cursorY, { width: col2Width, lineGap: 2.5 });
+       .text(rightColLines, col2X, cursorY, { width: col2Width, lineGap: 2.5 });
   }
 
   const applyVat = invoice.applyVat !== false;
 
-  // --- TABLE HEADER ---
-  let y = billToY + cardHeight + 22;
+  // Compute summary height first so the table can extend cleanly down to the bottom totals block
+  let summaryLines = 1; // Total HT
+  if (invoice.discount > 0) summaryLines += 1;
+  if (applyVat) summaryLines += 1;
+  const summaryHeight = summaryLines * 20 + 30;
+  const idealTableBottom = PAGE_BOTTOM_LIMIT - summaryHeight - 16;
+
+  // Column layouts (generous Qty & Total HT widths so numbers like 3124.91 never wrap)
+  const cols = applyVat
+    ? {
+        ref: { x: 58, w: 44 },
+        desc: { x: 106, w: 140 },
+        unit: { x: 250, w: 38 },
+        qty: { x: 292, w: 54 },
+        price: { x: 352, w: 58 },
+        vat: { x: 414, w: 36 },
+        total: { x: 456, w: 81 },
+        dividers: [103, 248, 290, 349, 412, 453]
+      }
+    : {
+        ref: { x: 58, w: 48 },
+        desc: { x: 112, w: 168 },
+        unit: { x: 284, w: 40 },
+        qty: { x: 328, w: 56 },
+        price: { x: 390, w: 62 },
+        total: { x: 458, w: 79 },
+        dividers: [109, 282, 326, 387, 455]
+      };
 
   const drawTableHeader = (headerY) => {
-    doc.rect(PAGE_LEFT, headerY, PAGE_WIDTH, 24).fill('#1A2B4C');
+    doc.rect(PAGE_LEFT, headerY, PAGE_WIDTH, 26).fill('#1A2B4C');
     doc.font('Helvetica-Bold').fontSize(8.5).fillColor('#FFFFFF');
 
+    doc.text('Réf', cols.ref.x, headerY + 8, { width: cols.ref.w })
+       .text('Désignation', cols.desc.x, headerY + 8, { width: cols.desc.w })
+       .text('Unité', cols.unit.x, headerY + 8, { width: cols.unit.w, align: 'center' })
+       .text('Qté', cols.qty.x, headerY + 8, { width: cols.qty.w, align: 'right' })
+       .text('Prix Unit.', cols.price.x, headerY + 8, { width: cols.price.w, align: 'right' });
+
     if (applyVat) {
-      doc.text('Réf', 58, headerY + 7, { width: 58 })
-        .text('Désignation', 120, headerY + 7, { width: 148 })
-        .text('Unité', 272, headerY + 7, { width: 42, align: 'center' })
-        .text('Qté', 318, headerY + 7, { width: 32, align: 'right' })
-        .text('Prix Unit.', 355, headerY + 7, { width: 62, align: 'right' })
-        .text('TVA %', 422, headerY + 7, { width: 35, align: 'right' })
-        .text('Total HT', 462, headerY + 7, { width: 75, align: 'right' });
-    } else {
-      doc.text('Réf', 58, headerY + 7, { width: 64 })
-        .text('Désignation', 128, headerY + 7, { width: 172 })
-        .text('Unité', 305, headerY + 7, { width: 45, align: 'center' })
-        .text('Qté', 355, headerY + 7, { width: 32, align: 'right' })
-        .text('Prix Unit.', 393, headerY + 7, { width: 60, align: 'right' })
-        .text('Total HT', 459, headerY + 7, { width: 78, align: 'right' });
+      doc.text('TVA %', cols.vat.x, headerY + 8, { width: cols.vat.w, align: 'right' });
     }
+    doc.text('Total HT', cols.total.x, headerY + 8, { width: cols.total.w, align: 'right' });
   };
 
+  const drawTableFrame = (bodyStartY, bodyEndY) => {
+    if (bodyEndY <= bodyStartY) return;
+    cols.dividers.forEach((dx) => {
+      doc.moveTo(dx, bodyStartY).lineTo(dx, bodyEndY)
+         .strokeColor('#E2E8F0').lineWidth(0.5).stroke();
+    });
+    doc.rect(PAGE_LEFT, bodyStartY, PAGE_WIDTH, bodyEndY - bodyStartY)
+       .strokeColor('#CBD5E1').lineWidth(0.75).stroke();
+  };
+
+  // --- TABLE HEADER ---
+  let y = billToY + cardHeight + 22;
   drawTableHeader(y);
-  y += 24;
+  y += 26;
+  let tableBodyStartY = y;
 
   // --- TABLE ROWS ---
-  const descWidth = applyVat ? 148 : 172;
   invoice.items.forEach((item, index) => {
     const refStr = item.reference || '—';
     const rawUnit = item.unit || item.productId?.unit || 'unité';
     const unitStr = rawUnit === 'unit' ? 'unité' : rawUnit;
     const descStr = item.productName || '';
+    const qtyStr = item.quantity.toString();
 
     doc.font('Helvetica').fontSize(9);
-    const descHeight = doc.heightOfString(descStr, { width: descWidth });
-    const rowHeight = Math.max(24, descHeight + 12);
+    const descHeight = doc.heightOfString(descStr, { width: cols.desc.w });
+    const qtyHeight = doc.heightOfString(qtyStr, { width: cols.qty.w });
+    const refHeight = doc.heightOfString(refStr, { width: cols.ref.w });
+    const rowHeight = Math.max(25, descHeight + 12, qtyHeight + 12, refHeight + 12);
 
-    if (y + rowHeight > 730) {
+    if (y + rowHeight > 745) {
+      drawTableFrame(tableBodyStartY, y);
       doc.addPage();
       y = 50;
       drawTableHeader(y);
-      y += 24;
+      y += 26;
+      tableBodyStartY = y;
     }
 
     if (index % 2 === 1) {
       doc.rect(PAGE_LEFT, y, PAGE_WIDTH, rowHeight).fill('#F8FAFC');
     }
 
-    const textY = y + 6;
+    const textY = y + 7;
     doc.font('Helvetica').fontSize(9).fillColor('#1E293B');
 
+    doc.text(refStr, cols.ref.x, textY, { width: cols.ref.w })
+       .text(descStr, cols.desc.x, textY, { width: cols.desc.w })
+       .text(unitStr, cols.unit.x, textY, { width: cols.unit.w, align: 'center' })
+       .text(qtyStr, cols.qty.x, textY, { width: cols.qty.w, align: 'right' })
+       .text(item.unitPrice.toFixed(3), cols.price.x, textY, { width: cols.price.w, align: 'right' });
+
     if (applyVat) {
-      doc.text(refStr, 58, textY, { width: 58 })
-        .text(descStr, 120, textY, { width: 148 })
-        .text(unitStr, 272, textY, { width: 42, align: 'center' })
-        .text(item.quantity.toString(), 318, textY, { width: 32, align: 'right' })
-        .text(item.unitPrice.toFixed(3), 355, textY, { width: 62, align: 'right' })
-        .text(`${item.vatRate}%`, 422, textY, { width: 35, align: 'right' })
-        .font('Helvetica-Bold')
-        .text(`${item.lineHT.toFixed(3)} ${currency}`, 462, textY, { width: 75, align: 'right' });
-    } else {
-      doc.text(refStr, 58, textY, { width: 64 })
-        .text(descStr, 128, textY, { width: 172 })
-        .text(unitStr, 305, textY, { width: 45, align: 'center' })
-        .text(item.quantity.toString(), 355, textY, { width: 32, align: 'right' })
-        .text(item.unitPrice.toFixed(3), 393, textY, { width: 60, align: 'right' })
-        .font('Helvetica-Bold')
-        .text(`${item.lineHT.toFixed(3)} ${currency}`, 459, textY, { width: 78, align: 'right' });
+      doc.text(`${item.vatRate}%`, cols.vat.x, textY, { width: cols.vat.w, align: 'right' });
     }
+
+    doc.font('Helvetica-Bold')
+       .text(`${item.lineHT.toFixed(3)} ${currency}`, cols.total.x, textY, { width: cols.total.w, align: 'right' });
 
     y += rowHeight;
     doc.moveTo(PAGE_LEFT, y).lineTo(PAGE_RIGHT, y)
-      .strokeColor('#E2E8F0').lineWidth(0.5).stroke();
+       .strokeColor('#E2E8F0').lineWidth(0.5).stroke();
   });
 
-  // --- SUMMARY / TOTALS ---
-  y += 16;
-  const summaryX = 345;
-  const summaryWidth = 200; // 345 + 200 = 545 (aligned to table right edge)
+  // Extend framed table body down so Totals sit anchored at the bottom of the page
+  let tableBottom;
+  let summaryY;
+  if (y <= idealTableBottom) {
+    tableBottom = idealTableBottom;
+    drawTableFrame(tableBodyStartY, tableBottom);
+    summaryY = tableBottom + 16;
+  } else {
+    drawTableFrame(tableBodyStartY, y);
+    if (y + 16 + summaryHeight > PAGE_BOTTOM_LIMIT) {
+      doc.addPage();
+      summaryY = PAGE_BOTTOM_LIMIT - summaryHeight;
+    } else {
+      summaryY = y + 16;
+    }
+  }
+
+  // --- SUMMARY / TOTALS (Bottom Right) ---
+  const summaryX = 335;
+  const summaryWidth = PAGE_RIGHT - summaryX; // 210pt, aligned cleanly with table right edge
 
   doc.font('Helvetica').fontSize(9.5).fillColor('#475569')
-    .text('Total HT :', summaryX, y, { width: 95, align: 'right' })
-    .font('Helvetica-Bold').fillColor('#1E293B')
-    .text(`${invoice.subtotalHT.toFixed(3)} ${currency}`, summaryX + 100, y, { width: 92, align: 'right' });
-  y += 18;
+     .text('Total HT :', summaryX, summaryY, { width: 95, align: 'right' })
+     .font('Helvetica-Bold').fillColor('#1E293B')
+     .text(`${invoice.subtotalHT.toFixed(3)} ${currency}`, summaryX + 100, summaryY, { width: 102, align: 'right' });
+  summaryY += 20;
 
   if (invoice.discount > 0) {
     doc.font('Helvetica').fontSize(9.5).fillColor('#475569')
-      .text('Remise :', summaryX, y, { width: 95, align: 'right' })
-      .font('Helvetica-Bold').fillColor('#DC2626')
-      .text(`-${invoice.discount.toFixed(3)} ${currency}`, summaryX + 100, y, { width: 92, align: 'right' });
-    y += 18;
+       .text('Remise :', summaryX, summaryY, { width: 95, align: 'right' })
+       .font('Helvetica-Bold').fillColor('#DC2626')
+       .text(`-${invoice.discount.toFixed(3)} ${currency}`, summaryX + 100, summaryY, { width: 102, align: 'right' });
+    summaryY += 20;
   }
 
   if (applyVat) {
     doc.font('Helvetica').fontSize(9.5).fillColor('#475569')
-      .text('Total TVA :', summaryX, y, { width: 95, align: 'right' })
-      .font('Helvetica-Bold').fillColor('#1E293B')
-      .text(`${invoice.vatTotal.toFixed(3)} ${currency}`, summaryX + 100, y, { width: 92, align: 'right' });
-    y += 20;
+       .text('Total TVA :', summaryX, summaryY, { width: 95, align: 'right' })
+       .font('Helvetica-Bold').fillColor('#1E293B')
+       .text(`${invoice.vatTotal.toFixed(3)} ${currency}`, summaryX + 100, summaryY, { width: 102, align: 'right' });
+    summaryY += 20;
   }
 
   // Highlighted Total TTC Box
-  doc.rect(summaryX, y, summaryWidth, 28).fill('#1A2B4C');
+  doc.rect(summaryX, summaryY, summaryWidth, 30).fill('#1A2B4C');
   doc.font('Helvetica-Bold').fontSize(10.5).fillColor('#FFFFFF')
-    .text('TOTAL TTC :', summaryX + 12, y + 8, { width: 85 })
-    .text(`${invoice.totalTTC.toFixed(3)} ${currency}`, summaryX + 95, y + 8, { width: 97, align: 'right' });
+     .text('TOTAL TTC :', summaryX + 12, summaryY + 9, { width: 85 })
+     .text(`${invoice.totalTTC.toFixed(3)} ${currency}`, summaryX + 95, summaryY + 9, { width: 107, align: 'right' });
 };
 
 module.exports = renderProfessionalPDF;
