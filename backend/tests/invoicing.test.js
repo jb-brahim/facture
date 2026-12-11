@@ -203,7 +203,6 @@ describe('Invoicing & Billing Management System Integration Tests', () => {
         .set('Authorization', `Bearer ${tokenA}`)
         .send({
           customerId,
-          dueDate: '2026-10-18',
           items: [
             { productId: prod1Id, quantity: 10, unitPrice: 3.5 },
             { productId: prod2Id, quantity: 3, unitPrice: 4.0 }
@@ -350,7 +349,7 @@ describe('Invoicing & Billing Management System Integration Tests', () => {
         .set('Authorization', `Bearer ${tokenA}`)
         .send({
           customerId,
-          dueDate: '2026-12-31',
+          invoiceDate: '2026-12-11',
           items: [{ productId: prodRes.body.data._id, quantity: 2 }]
         });
       expect(invRes.statusCode).toBe(201);
@@ -397,7 +396,7 @@ describe('Invoicing & Billing Management System Integration Tests', () => {
         .set('Authorization', `Bearer ${tokenA}`)
         .send({
           customerId,
-          dueDate: '2026-12-31',
+          invoiceDate: '2026-12-11',
           applyVat: true,
           items: [{ productId, quantity: 2 }]
         });
@@ -409,13 +408,13 @@ describe('Invoicing & Billing Management System Integration Tests', () => {
       expect(finRes.statusCode).toBe(200);
       const assignedNumber = finRes.body.data.invoiceNumber;
 
-      // Update finalized invoice: quantity 2 -> 3 and applyVat true -> false
+      // Update finalized invoice: quantity 2 -> 3, invoiceDate -> 2026-12-15, and applyVat true -> false
       const updRes = await request(app)
         .put(`/api/invoices/${invoiceId}`)
         .set('Authorization', `Bearer ${tokenA}`)
         .send({
           customerId,
-          dueDate: '2026-12-31',
+          invoiceDate: '2026-12-15',
           applyVat: false,
           items: [{ productId, quantity: 3 }]
         });
@@ -426,6 +425,7 @@ describe('Invoicing & Billing Management System Integration Tests', () => {
       expect(updRes.body.data.applyVat).toBe(false);
       expect(updRes.body.data.vatTotal).toBe(0);
       expect(updRes.body.data.totalTTC).toBe(300);
+      expect(new Date(updRes.body.data.invoiceDate).toISOString().startsWith('2026-12-15')).toBe(true);
 
       // Delete finalized invoice
       const delRes = await request(app)

@@ -2,7 +2,7 @@ const { body } = require('express-validator');
 
 const createInvoiceValidator = [
   body('customerId').isMongoId().withMessage('Valid customer ID is required'),
-  body('dueDate').isISO8601().withMessage('Valid due date is required'),
+  body('invoiceDate').optional().isISO8601().withMessage('Valid invoice date is required'),
   body('items').isArray({ min: 1 }).withMessage('Invoice must contain at least one item'),
   body('items.*.productId').isMongoId().withMessage('Valid product ID is required for each item'),
   body('items.*.quantity').isFloat({ min: 0.001 }).withMessage('Quantity must be greater than zero'),
@@ -17,7 +17,7 @@ const createInvoiceValidator = [
 
 const updateInvoiceValidator = [
   body('customerId').optional().isMongoId().withMessage('Valid customer ID is required'),
-  body('dueDate').optional().isISO8601().withMessage('Valid due date is required'),
+  body('invoiceDate').optional().isISO8601().withMessage('Valid invoice date is required'),
   body('applyVat').optional().isBoolean().withMessage('applyVat must be a boolean'),
   body('items').optional().isArray({ min: 1 }).withMessage('Invoice must contain at least one item'),
   body('items.*.productId').optional().isMongoId().withMessage('Valid product ID is required'),

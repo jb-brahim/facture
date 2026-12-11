@@ -63,6 +63,11 @@ function formatCurrency(amount: number | string = 0, currency = 'TND'): string {
   return `${num.toLocaleString('en-US', { minimumFractionDigits: decimals, maximumFractionDigits: decimals })} ${currency}`
 }
 
+function getTodayDateInputValue(): string {
+  const now = new Date()
+  return new Date(now.getTime() - now.getTimezoneOffset() * 60000).toISOString().split('T')[0]
+}
+
 const PRODUCT_UNIT_SUGGESTIONS = [
   'unit',
   'piece',
@@ -511,10 +516,10 @@ export default function InvoicingApp() {
   // New Invoice Form State
   const [todayLabel, setTodayLabel] = useState('')
   const [selectedCustomerId, setSelectedCustomerId] = useState('')
-  const [invoiceDueDate, setInvoiceDueDate] = useState('')
+  const [invoiceDate, setInvoiceDate] = useState('')
   const [invoiceTerms, setInvoiceTerms] = useState('30 days')
   const [applyVat, setApplyVat] = useState(true)
-  const [invoiceItems, setInvoiceItems] = useState<Array<{ productId: string; quantity: number; unitPrice: number; discount: number }>>([
+  const [invoiceItems, setInvoiceItems] = useState<Array<{ productId: string; quantity: number | string; unitPrice: number; discount: number }>>([
     { productId: '', quantity: 1, unitPrice: 0, discount: 0 }
   ])
 
@@ -592,7 +597,7 @@ export default function InvoicingApp() {
     setTodayLabel(
       new Date().toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' })
     )
-    setInvoiceDueDate(new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toISOString().split('T')[0])
+    setInvoiceDate(getTodayDateInputValue())
     checkAuth()
   }, [checkAuth])
 
@@ -667,7 +672,9 @@ export default function InvoicingApp() {
       showToast('Please select a customer', 'error')
       return
     }
-    const validItems = invoiceItems.filter((i: { productId: string; quantity: number }) => i.productId && i.quantity > 0)
+    const validItems = invoiceItems
+      .filter((i) => i.productId && Number(i.quantity) > 0)
+      .map((i) => ({ ...i, quantity: Number(i.quantity) }))
     if (validItems.length === 0) {
       showToast('Please add at least one product with quantity', 'error')
       return
@@ -677,7 +684,7 @@ export default function InvoicingApp() {
     try {
       const payload = {
         customerId: selectedCustomerId,
-        dueDate: invoiceDueDate,
+        invoiceDate,
         applyVat,
         paymentTerms: invoiceTerms,
         items: validItems,
@@ -735,7 +742,7 @@ export default function InvoicingApp() {
     setEditingInvoiceId(inv._id)
     setEditingInvoiceStatus(inv.status || null)
     setSelectedCustomerId(inv.customerId?._id || inv.customerId || '')
-    setInvoiceDueDate(inv.dueDate ? new Date(inv.dueDate).toISOString().split('T')[0] : '')
+    setInvoiceDate(inv.invoiceDate ? new Date(inv.invoiceDate).toISOString().split('T')[0] : getTodayDateInputValue())
     setInvoiceTerms(inv.paymentTerms || '30 days')
     setApplyVat(inv.applyVat !== false)
     if (inv.items && inv.items.length > 0) {
@@ -1356,7 +1363,7 @@ export default function InvoicingApp() {
                       setEditingInvoiceId(null)
                       setEditingInvoiceStatus(null)
                       setSelectedCustomerId('')
-                      setInvoiceDueDate(new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toISOString().split('T')[0])
+                      setInvoiceDate(getTodayDateInputValue())
                       setApplyVat(true)
                       setInvoiceItems([{ productId: '', quantity: 1, unitPrice: 0, discount: 0 }])
                       setShowNewInvoiceModal(true)
@@ -1389,9 +1396,9 @@ export default function InvoicingApp() {
                         <div className="flex items-center justify-between">
                           <span className="flex items-center gap-2 text-slate-500 font-medium">
                             <FileText className="size-3.5 text-slate-400" />
-                            Due date
+                            Date
                           </span>
-                          <span className="font-medium text-slate-700">{new Date(inv.dueDate || inv.invoiceDate).toLocaleDateString()}</span>
+                          <span className="font-medium text-slate-700">{new Date(inv.invoiceDate).toLocaleDateString()}</span>
                         </div>
                         <div className="flex items-center justify-between">
                           <span className="flex items-center gap-2 text-slate-500 font-medium">
@@ -1461,7 +1468,7 @@ export default function InvoicingApp() {
                       <tr>
                         <th className="px-5 py-3">Invoice #</th>
                         <th className="px-5 py-3">Customer</th>
-                        <th className="px-5 py-3">Due Date</th>
+                        <th className="px-5 py-3">Date</th>
                         <th className="px-5 py-3">Total TTC</th>
                         <th className="px-5 py-3">Amount Due</th>
                         <th className="px-5 py-3">Status</th>
@@ -1473,7 +1480,7 @@ export default function InvoicingApp() {
                         <tr key={inv._id} className="hover:bg-slate-50/60">
                           <td className="px-5 py-4 font-semibold text-slate-800">{inv.invoiceNumber || 'DRAFT'}</td>
                           <td className="px-5 py-4">{inv.customerId?.name || 'Customer'}</td>
-                          <td className="px-5 py-4 text-slate-500">{new Date(inv.dueDate || inv.invoiceDate).toLocaleDateString()}</td>
+                          <td className="px-5 py-4 text-slate-500">{new Date(inv.invoiceDate).toLocaleDateString()}</td>
                           <td className="px-5 py-4 font-bold text-slate-900">{formatCurrency(inv.totalTTC, inv.currency)}</td>
                           <td className="px-5 py-4 font-medium text-rose-600">{formatCurrency(inv.amountDue, inv.currency)}</td>
                           <td className="px-5 py-4">
@@ -1866,11 +1873,11 @@ export default function InvoicingApp() {
               </div>
 
               <div>
-                <label className="text-xs font-bold uppercase tracking-wider text-slate-500">DUE DATE</label>
+                <label className="text-xs font-bold uppercase tracking-wider text-slate-500">INVOICE DATE</label>
                 <input
                   type="date"
-                  value={invoiceDueDate}
-                  onChange={(e: any) => setInvoiceDueDate(e.target.value)}
+                  value={invoiceDate}
+                  onChange={(e: any) => setInvoiceDate(e.target.value)}
                   className="mt-1.5 w-full rounded-2xl border border-slate-200 bg-white p-3 text-sm font-medium text-slate-800 outline-none focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500"
                 />
               </div>
@@ -1931,20 +1938,40 @@ export default function InvoicingApp() {
                             type="button"
                             onClick={() => {
                               const copy = [...invoiceItems]
-                              const q = Math.max(1, (copy[idx].quantity || 1) - 1)
-                              copy[idx].quantity = q
+                              const current = Number(copy[idx].quantity) || 1
+                              copy[idx].quantity = Math.max(1, Number((current - 1).toFixed(3)))
                               setInvoiceItems(copy)
                             }}
                             className="flex size-7 items-center justify-center rounded-lg bg-white text-slate-600 shadow-xs hover:bg-slate-100 active:scale-95"
                           >
                             <Minus className="size-3.5" />
                           </button>
-                          <span className="w-9 text-center text-xs font-bold text-slate-800">{item.quantity}</span>
+                          <input
+                            type="number"
+                            min="0.001"
+                            step="any"
+                            inputMode="decimal"
+                            aria-label="Quantity"
+                            value={item.quantity}
+                            onChange={(e: React.ChangeEvent<HTMLInputElement>) => {
+                              const copy = [...invoiceItems]
+                              copy[idx].quantity = e.target.value
+                              setInvoiceItems(copy)
+                            }}
+                            onBlur={() => {
+                              const copy = [...invoiceItems]
+                              const parsed = Number(copy[idx].quantity)
+                              copy[idx].quantity = !copy[idx].quantity || Number.isNaN(parsed) || parsed <= 0 ? 1 : parsed
+                              setInvoiceItems(copy)
+                            }}
+                            className="w-14 bg-transparent text-center text-xs font-bold text-slate-800 outline-none [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
+                          />
                           <button
                             type="button"
                             onClick={() => {
                               const copy = [...invoiceItems]
-                              copy[idx].quantity = (copy[idx].quantity || 1) + 1
+                              const current = Number(copy[idx].quantity) || 0
+                              copy[idx].quantity = Number((current + 1).toFixed(3))
                               setInvoiceItems(copy)
                             }}
                             className="flex size-7 items-center justify-center rounded-lg bg-white text-slate-600 shadow-xs hover:bg-slate-100 active:scale-95"
@@ -2254,7 +2281,7 @@ export default function InvoicingApp() {
           setEditingInvoiceId(null)
           setEditingInvoiceStatus(null)
           setSelectedCustomerId('')
-          setInvoiceDueDate(new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toISOString().split('T')[0])
+          setInvoiceDate(getTodayDateInputValue())
           setApplyVat(true)
           setInvoiceItems([{ productId: '', quantity: 1, unitPrice: 0, discount: 0 }])
           setShowNewInvoiceModal(true)

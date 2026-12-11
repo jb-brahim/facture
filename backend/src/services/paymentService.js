@@ -27,12 +27,6 @@ const syncInvoicePaymentStatus = async (invoiceId, companyId) => {
     paymentStatus = 'paid';
   }
 
-  // Check overdue condition
-  const now = new Date();
-  if (paymentStatus !== 'paid' && invoice.dueDate && new Date(invoice.dueDate) < now && amountDue > 0) {
-    paymentStatus = 'overdue';
-  }
-
   invoice.amountPaid = amountPaid;
   invoice.amountDue = amountDue;
   invoice.paymentStatus = paymentStatus;

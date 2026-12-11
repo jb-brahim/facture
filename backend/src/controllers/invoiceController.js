@@ -172,13 +172,10 @@ const updateInvoice = async (req, res, next) => {
       };
 
       if (existingInvoice.status === 'finalized') {
-        const effectiveDueDate = new Date(req.body.dueDate || existingInvoice.dueDate);
         if (calculated.amountDue <= 0) {
           updateFields.paymentStatus = 'paid';
         } else if (existingInvoice.amountPaid > 0) {
           updateFields.paymentStatus = 'partially_paid';
-        } else if (effectiveDueDate < new Date()) {
-          updateFields.paymentStatus = 'overdue';
         } else {
           updateFields.paymentStatus = 'unpaid';
         }

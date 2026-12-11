@@ -74,7 +74,6 @@ const createDraftInvoice = async (companyId, userId, invoiceInput) => {
     companyId,
     customerId: invoiceInput.customerId,
     invoiceDate: invoiceInput.invoiceDate || new Date(),
-    dueDate: invoiceInput.dueDate,
     status: 'draft',
     paymentStatus: 'unpaid',
     currency,

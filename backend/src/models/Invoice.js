@@ -81,10 +81,6 @@ const invoiceSchema = new mongoose.Schema(
       type: Date,
       default: Date.now
     },
-    dueDate: {
-      type: Date,
-      required: true
-    },
     status: {
       type: String,
       enum: ['draft', 'finalized', 'cancelled'],

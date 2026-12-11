@@ -166,7 +166,7 @@ export const invoiceApi = {
   getById: (id: string) => apiRequest(`/invoices/${id}`),
   create: (payload: {
     customerId: string;
-    dueDate: string;
+    invoiceDate?: string;
     applyVat?: boolean;
     items: Array<{ productId: string; quantity: number; unitPrice?: number; discount?: number }>;
     discount?: number;
