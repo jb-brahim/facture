@@ -30,9 +30,7 @@ const renderProfessionalPDF = (doc, data) => {
 
   doc.fontSize(10).fillColor('#666666')
      .text(`Number: ${invoice.invoiceNumber || 'DRAFT'}`, 350, 75, { align: 'right' })
-     .text(`Date: ${new Date(invoice.invoiceDate).toLocaleDateString()}`, 350, 90, { align: 'right' })
-     .text(`Due Date: ${new Date(invoice.dueDate).toLocaleDateString()}`, 350, 105, { align: 'right' })
-     .text(`Status: ${(invoice.status || '').toUpperCase()}`, 350, 120, { align: 'right' });
+     .text(`Date: ${new Date(invoice.invoiceDate).toLocaleDateString()}`, 350, 90, { align: 'right' });
 
   // Divider line
   doc.moveTo(50, 160).lineTo(550, 160).strokeColor('#E0E0E0').lineWidth(1).stroke();
