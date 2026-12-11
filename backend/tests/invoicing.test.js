@@ -499,8 +499,8 @@ describe('Invoicing & Billing Management System Integration Tests', () => {
     });
   });
 
-  describe('9. Sync Invoice with Latest Product & Customer Data', () => {
-    it('should refresh an existing invoice with updated product price, name, unit and customer info', async () => {
+  describe('9. Automatic Invoice Sync on Product & Customer Update', () => {
+    it('should automatically update existing invoices when product or customer changes and support manual sync', async () => {
       await setupCompanyA();
 
       const custRes = await request(app)
@@ -533,7 +533,7 @@ describe('Invoicing & Billing Management System Integration Tests', () => {
       const invoiceId = invRes.body.data._id;
       expect(invRes.body.data.totalTTC).toBe(30);
 
-      // Update product and customer afterwards
+      // Update product and customer afterwards (should auto-sync invoice)
       await request(app)
         .put(`/api/products/${productId}`)
         .set('Authorization', `Bearer ${tokenA}`)
@@ -543,18 +543,74 @@ describe('Invoicing & Billing Management System Integration Tests', () => {
         .set('Authorization', `Bearer ${tokenA}`)
         .send({ name: 'Updated Client Name' });
 
-      // Sync invoice
+      // Automatic sync verified via GET without manual /sync call
+      const autoGetRes = await request(app)
+        .get(`/api/invoices/${invoiceId}`)
+        .set('Authorization', `Bearer ${tokenA}`);
+
+      expect(autoGetRes.statusCode).toBe(200);
+      expect(autoGetRes.body.data.customerId.name).toBe('Updated Client Name');
+      expect(autoGetRes.body.data.items[0].productName).toBe('Updated Paint');
+      expect(autoGetRes.body.data.items[0].reference).toBe('P-NEW');
+      expect(autoGetRes.body.data.items[0].unit).toBe('m2');
+      expect(autoGetRes.body.data.items[0].unitPrice).toBe(20);
+      expect(autoGetRes.body.data.totalTTC).toBe(60);
+
+      // Manual sync endpoint still works
       const syncRes = await request(app)
         .post(`/api/invoices/${invoiceId}/sync`)
         .set('Authorization', `Bearer ${tokenA}`);
-
       expect(syncRes.statusCode).toBe(200);
-      expect(syncRes.body.data.customerId.name).toBe('Updated Client Name');
-      expect(syncRes.body.data.items[0].productName).toBe('Updated Paint');
-      expect(syncRes.body.data.items[0].reference).toBe('P-NEW');
-      expect(syncRes.body.data.items[0].unit).toBe('m2');
-      expect(syncRes.body.data.items[0].unitPrice).toBe(20);
       expect(syncRes.body.data.totalTTC).toBe(60);
+    });
+  });
+
+  describe('10. Auto-Renumber Finalized Invoices on Delete', () => {
+    it('should renumber invoice 2 to 1 when invoice 1 is deleted and continue from 2', async () => {
+      await setupCompanyA();
+
+      const custRes = await request(app)
+        .post('/api/customers')
+        .set('Authorization', `Bearer ${tokenA}`)
+        .send({ name: 'Sequence Client' });
+      const prodRes = await request(app)
+        .post('/api/products')
+        .set('Authorization', `Bearer ${tokenA}`)
+        .send({ name: 'Sequence Item', sellingPrice: 50, trackStock: false });
+
+      const createAndFinalize = async () => {
+        const inv = await request(app)
+          .post('/api/invoices')
+          .set('Authorization', `Bearer ${tokenA}`)
+          .send({
+            customerId: custRes.body.data._id,
+            items: [{ productId: prodRes.body.data._id, quantity: 1 }]
+          });
+        const fin = await request(app)
+          .post(`/api/invoices/${inv.body.data._id}/finalize`)
+          .set('Authorization', `Bearer ${tokenA}`);
+        return fin.body.data;
+      };
+
+      const inv1 = await createAndFinalize();
+      const inv2 = await createAndFinalize();
+      expect(inv1.invoiceNumber).toMatch(/-000001$/);
+      expect(inv2.invoiceNumber).toMatch(/-000002$/);
+
+      // Delete invoice 1 -> invoice 2 should become 000001
+      const delRes = await request(app)
+        .delete(`/api/invoices/${inv1._id}`)
+        .set('Authorization', `Bearer ${tokenA}`);
+      expect(delRes.statusCode).toBe(200);
+
+      const checkInv2 = await request(app)
+        .get(`/api/invoices/${inv2._id}`)
+        .set('Authorization', `Bearer ${tokenA}`);
+      expect(checkInv2.body.data.invoiceNumber).toMatch(/-000001$/);
+
+      // Next finalized invoice should get 000002
+      const inv3 = await createAndFinalize();
+      expect(inv3.invoiceNumber).toMatch(/-000002$/);
     });
   });
 });

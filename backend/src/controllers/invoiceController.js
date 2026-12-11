@@ -5,7 +5,9 @@ const {
   createDraftInvoice,
   buildInvoiceData,
   finalizeInvoice,
-  cancelInvoice
+  cancelInvoice,
+  syncInvoiceWithLatestData,
+  renumberFinalizedInvoicesForYear
 } = require('../services/invoiceService');
 const { deductStockForInvoice, restoreStockForInvoice } = require('../services/stockService');
 const { generateInvoicePDF } = require('../services/pdfService');
@@ -284,6 +286,15 @@ const deleteInvoice = async (req, res, next) => {
 
     await Payment.deleteMany({ invoiceId: invoice._id, companyId: req.companyId });
     await Invoice.deleteOne({ _id: req.params.id, companyId: req.companyId });
+
+    if (invoice.status === 'finalized') {
+      const match = invoice.invoiceNumber?.match(/-(\d{4})-\d+$/);
+      const year = match
+        ? parseInt(match[1], 10)
+        : new Date(invoice.invoiceDate || invoice.createdAt).getFullYear();
+      await renumberFinalizedInvoicesForYear(req.companyId, year);
+    }
+
     return sendSuccess(res, null, 'Invoice deleted successfully');
   } catch (error) {
     next(error);
@@ -295,62 +306,15 @@ const deleteInvoice = async (req, res, next) => {
 // @access  Private
 const syncInvoiceController = async (req, res, next) => {
   try {
-    const existingInvoice = await Invoice.findOne({
-      _id: req.params.id,
-      companyId: req.companyId
-    });
-
-    if (!existingInvoice) {
-      return sendError(res, 'Invoice not found', 404);
-    }
-
-    if (existingInvoice.status === 'cancelled') {
-      return sendError(res, 'Cannot sync a cancelled invoice.', 400);
-    }
-
-    // Strip snapshotted product fields so buildInvoiceData pulls the latest Product data
-    const freshItemsInput = existingInvoice.items.map((it) => ({
-      productId: it.productId,
-      quantity: it.quantity,
-      discount: it.discount || 0
-    }));
-
-    const { calculated } = await buildInvoiceData(req.companyId, {
-      customerId: existingInvoice.customerId,
-      items: freshItemsInput,
-      discount: existingInvoice.discount,
-      applyVat: existingInvoice.applyVat,
-      amountPaid: existingInvoice.amountPaid
-    });
-
-    const updateFields = {
-      items: calculated.items,
-      subtotalHT: calculated.subtotalHT,
-      discount: calculated.discount,
-      totalHT: calculated.totalHT,
-      vatTotal: calculated.vatTotal,
-      totalTTC: calculated.totalTTC,
-      amountDue: calculated.amountDue
-    };
-
-    if (existingInvoice.status === 'finalized') {
-      if (calculated.amountDue <= 0) {
-        updateFields.paymentStatus = 'paid';
-      } else if (existingInvoice.amountPaid > 0) {
-        updateFields.paymentStatus = 'partially_paid';
-      } else {
-        updateFields.paymentStatus = 'unpaid';
-      }
-    }
-
-    const syncedInvoice = await Invoice.findOneAndUpdate(
-      { _id: req.params.id, companyId: req.companyId },
-      { $set: updateFields },
-      { new: true, runValidators: true }
-    ).populate('customerId', 'name companyName phone email taxId');
-
+    const syncedInvoice = await syncInvoiceWithLatestData(req.params.id, req.companyId);
     return sendSuccess(res, syncedInvoice, 'Invoice synced with latest product & customer data');
   } catch (error) {
+    if (error.message === 'Invoice not found') {
+      return sendError(res, 'Invoice not found', 404);
+    }
+    if (error.message === 'Cannot sync a cancelled invoice.') {
+      return sendError(res, error.message, 400);
+    }
     next(error);
   }
 };

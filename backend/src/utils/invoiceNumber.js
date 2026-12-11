@@ -5,6 +5,11 @@ const Company = require('../models/Company');
  * Generate unique, sequential invoice number per company
  * Format: {PREFIX}-{YEAR}-{SEQUENCE:000000} (e.g., INV-2026-000001)
  */
+const formatInvoiceNumber = (prefix, year, seq) => {
+  const formattedSeq = String(seq).padStart(6, '0');
+  return `${prefix}-${year}-${formattedSeq}`;
+};
+
 const generateInvoiceNumber = async (companyId, customPrefix = null) => {
   const year = new Date().getFullYear();
   
@@ -22,10 +27,10 @@ const generateInvoiceNumber = async (companyId, customPrefix = null) => {
     { new: true, upsert: true }
   );
 
-  const formattedSeq = String(counter.seq).padStart(6, '0');
-  return `${prefix}-${year}-${formattedSeq}`;
+  return formatInvoiceNumber(prefix, year, counter.seq);
 };
 
 module.exports = {
+  formatInvoiceNumber,
   generateInvoiceNumber
 };

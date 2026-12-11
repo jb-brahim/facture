@@ -1,5 +1,6 @@
 const Product = require('../models/Product');
 const { sendSuccess, sendError } = require('../utils/response');
+const { syncInvoicesForProduct } = require('../services/invoiceService');
 
 // @desc    Create product
 // @route   POST /api/products
@@ -120,6 +121,9 @@ const updateProduct = async (req, res, next) => {
     if (!product) {
       return sendError(res, 'Product not found', 404);
     }
+
+    // Automatically sync any non-cancelled invoices using this product
+    await syncInvoicesForProduct(product._id, req.companyId);
 
     return sendSuccess(res, product, 'Product updated successfully');
   } catch (error) {
