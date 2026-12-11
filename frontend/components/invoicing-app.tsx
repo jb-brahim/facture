@@ -499,6 +499,7 @@ export default function InvoicingApp() {
   // Modals & Action States
   const [showNewInvoiceModal, setShowNewInvoiceModal] = useState(false)
   const [editingInvoiceId, setEditingInvoiceId] = useState<string | null>(null)
+  const [editingInvoiceStatus, setEditingInvoiceStatus] = useState<string | null>(null)
   const [showNewCustomerModal, setShowNewCustomerModal] = useState(false)
   const [editingCustomerId, setEditingCustomerId] = useState<string | null>(null)
   const [showNewProductModal, setShowNewProductModal] = useState(false)
@@ -682,6 +683,7 @@ export default function InvoicingApp() {
         items: validItems,
       }
 
+      const wasEditing = Boolean(editingInvoiceId)
       let res
       if (editingInvoiceId) {
         res = await invoiceApi.update(editingInvoiceId, payload)
@@ -691,13 +693,22 @@ export default function InvoicingApp() {
 
       const invId = res.data?._id || editingInvoiceId
 
-      if (shouldFinalize && invId) {
+      if (shouldFinalize && invId && editingInvoiceStatus !== 'finalized') {
         await invoiceApi.finalize(invId)
       }
 
       setShowNewInvoiceModal(false)
       setEditingInvoiceId(null)
-      showToast(shouldFinalize ? 'Invoice finalized & created successfully!' : 'Invoice draft saved successfully!')
+      setEditingInvoiceStatus(null)
+      showToast(
+        wasEditing
+          ? shouldFinalize
+            ? 'Invoice updated & finalized successfully!'
+            : 'Invoice updated successfully!'
+          : shouldFinalize
+          ? 'Invoice finalized & created successfully!'
+          : 'Invoice draft saved successfully!'
+      )
       loadWorkspaceData()
       setActive('Invoices')
     } catch (err: any) {
@@ -709,7 +720,7 @@ export default function InvoicingApp() {
 
   // Finalize Invoice Handler
   const handleFinalizeInvoice = async (invoiceId: string) => {
-    if (!confirm('Finalizing an invoice assigns an official invoice number (e.g. INV-2026-0001), updates inventory stock, and locks the invoice. Continue?')) return
+    if (!confirm('Finalizing an invoice assigns an official invoice number (e.g. INV-2026-0001) and marks it as finalized. Continue?')) return
     try {
       await invoiceApi.finalize(invoiceId)
       showToast('Invoice finalized successfully!')
@@ -722,6 +733,7 @@ export default function InvoicingApp() {
   // Edit Invoice Handler (opens modal with populated data)
   const handleEditInvoice = (inv: any) => {
     setEditingInvoiceId(inv._id)
+    setEditingInvoiceStatus(inv.status || null)
     setSelectedCustomerId(inv.customerId?._id || inv.customerId || '')
     setInvoiceDueDate(inv.dueDate ? new Date(inv.dueDate).toISOString().split('T')[0] : '')
     setInvoiceTerms(inv.paymentTerms || '30 days')
@@ -740,10 +752,11 @@ export default function InvoicingApp() {
   }
 
   // Delete Invoice Handler
-  const handleDeleteInvoice = async (invoiceId: string) => {
-    if (!confirm('Are you sure you want to delete this draft invoice?')) return
+  const handleDeleteInvoice = async (inv: any) => {
+    const label = inv.invoiceNumber ? `invoice ${inv.invoiceNumber}` : 'this draft invoice'
+    if (!confirm(`Are you sure you want to delete ${label}? This action cannot be undone.`)) return
     try {
-      await invoiceApi.delete(invoiceId)
+      await invoiceApi.delete(inv._id)
       showToast('Invoice deleted successfully!')
       loadWorkspaceData()
     } catch (err: any) {
@@ -1254,28 +1267,28 @@ export default function InvoicingApp() {
                           </td>
                           <td className="px-5 py-3.5 text-right whitespace-nowrap">
                             <div className="flex items-center justify-end gap-1.5">
-                              {inv.status === 'draft' && (
-                                <>
-                                  <button
-                                    onClick={() => handleEditInvoice(inv)}
-                                    className="inline-flex items-center rounded-lg border border-indigo-200 bg-indigo-50/50 px-2.5 py-1 text-xs font-medium text-indigo-600 hover:bg-indigo-100 transition-colors"
-                                  >
-                                    <Pencil className="size-3 mr-1" /> Edit
-                                  </button>
-                                  <button
-                                    onClick={() => handleFinalizeInvoice(inv._id)}
-                                    className="inline-flex items-center rounded-lg border border-emerald-200 bg-emerald-50/50 px-2.5 py-1 text-xs font-medium text-emerald-600 hover:bg-emerald-100 transition-colors"
-                                  >
-                                    <FileCheck2 className="size-3 mr-1" /> Finalize
-                                  </button>
-                                  <button
-                                    onClick={() => handleDeleteInvoice(inv._id)}
-                                    className="inline-flex items-center rounded-lg border border-rose-200 bg-rose-50/50 px-2.5 py-1 text-xs font-medium text-rose-600 hover:bg-rose-100 transition-colors"
-                                  >
-                                    <Trash2 className="size-3 mr-1" /> Delete
-                                  </button>
-                                </>
+                              {inv.status !== 'cancelled' && (
+                                <button
+                                  onClick={() => handleEditInvoice(inv)}
+                                  className="inline-flex items-center rounded-lg border border-indigo-200 bg-indigo-50/50 px-2.5 py-1 text-xs font-medium text-indigo-600 hover:bg-indigo-100 transition-colors"
+                                >
+                                  <Pencil className="size-3 mr-1" /> Edit
+                                </button>
                               )}
+                              {inv.status === 'draft' && (
+                                <button
+                                  onClick={() => handleFinalizeInvoice(inv._id)}
+                                  className="inline-flex items-center rounded-lg border border-emerald-200 bg-emerald-50/50 px-2.5 py-1 text-xs font-medium text-emerald-600 hover:bg-emerald-100 transition-colors"
+                                >
+                                  <FileCheck2 className="size-3 mr-1" /> Finalize
+                                </button>
+                              )}
+                              <button
+                                onClick={() => handleDeleteInvoice(inv)}
+                                className="inline-flex items-center rounded-lg border border-rose-200 bg-rose-50/50 px-2.5 py-1 text-xs font-medium text-rose-600 hover:bg-rose-100 transition-colors"
+                              >
+                                <Trash2 className="size-3 mr-1" /> Delete
+                              </button>
                               <button
                                 onClick={() => handleDownloadPdf(inv._id)}
                                 className="inline-flex items-center gap-1.5 rounded-xl bg-indigo-600 px-3 py-1.5 text-xs font-bold text-white shadow-xs hover:bg-indigo-700 transition-colors"
@@ -1341,7 +1354,10 @@ export default function InvoicingApp() {
                   <Button
                     onClick={() => {
                       setEditingInvoiceId(null)
+                      setEditingInvoiceStatus(null)
                       setSelectedCustomerId('')
+                      setInvoiceDueDate(new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toISOString().split('T')[0])
+                      setApplyVat(true)
                       setInvoiceItems([{ productId: '', quantity: 1, unitPrice: 0, discount: 0 }])
                       setShowNewInvoiceModal(true)
                     }}
@@ -1402,31 +1418,31 @@ export default function InvoicingApp() {
                           <Download className="size-4 stroke-[2.5]" /> Download PDF
                         </button>
                         <div className="flex items-center gap-1">
-                          {inv.status === 'draft' && (
-                            <>
-                              <button
-                                onClick={() => handleEditInvoice(inv)}
-                                className="rounded-xl p-2 text-indigo-600 hover:bg-indigo-50 transition-colors"
-                                title="Edit Draft"
-                              >
-                                <Pencil className="size-4" />
-                              </button>
-                              <button
-                                onClick={() => handleFinalizeInvoice(inv._id)}
-                                className="rounded-xl p-2 text-emerald-600 hover:bg-emerald-50 transition-colors"
-                                title="Finalize Invoice"
-                              >
-                                <FileCheck2 className="size-4" />
-                              </button>
-                              <button
-                                onClick={() => handleDeleteInvoice(inv._id)}
-                                className="rounded-xl p-2 text-rose-600 hover:bg-rose-50 transition-colors"
-                                title="Delete"
-                              >
-                                <Trash2 className="size-4" />
-                              </button>
-                            </>
+                          {inv.status !== 'cancelled' && (
+                            <button
+                              onClick={() => handleEditInvoice(inv)}
+                              className="rounded-xl p-2 text-indigo-600 hover:bg-indigo-50 transition-colors"
+                              title="Edit Invoice"
+                            >
+                              <Pencil className="size-4" />
+                            </button>
                           )}
+                          {inv.status === 'draft' && (
+                            <button
+                              onClick={() => handleFinalizeInvoice(inv._id)}
+                              className="rounded-xl p-2 text-emerald-600 hover:bg-emerald-50 transition-colors"
+                              title="Finalize Invoice"
+                            >
+                              <FileCheck2 className="size-4" />
+                            </button>
+                          )}
+                          <button
+                            onClick={() => handleDeleteInvoice(inv)}
+                            className="rounded-xl p-2 text-rose-600 hover:bg-rose-50 transition-colors"
+                            title="Delete Invoice"
+                          >
+                            <Trash2 className="size-4" />
+                          </button>
                         </div>
                       </div>
                     </div>
@@ -1465,34 +1481,34 @@ export default function InvoicingApp() {
                           </td>
                           <td className="px-5 py-4 text-right whitespace-nowrap">
                             <div className="flex items-center justify-end gap-1.5">
-                              {inv.status === 'draft' && (
-                                <>
-                                  <Button
-                                    size="sm"
-                                    variant="outline"
-                                    onClick={() => handleEditInvoice(inv)}
-                                    className="h-8 text-xs border-indigo-200 text-indigo-600 hover:bg-indigo-50 rounded-lg"
-                                  >
-                                    <Pencil className="size-3.5 mr-1" /> Edit
-                                  </Button>
-                                  <Button
-                                    size="sm"
-                                    variant="outline"
-                                    onClick={() => handleFinalizeInvoice(inv._id)}
-                                    className="h-8 text-xs border-emerald-200 text-emerald-600 hover:bg-emerald-50 rounded-lg"
-                                  >
-                                    <FileCheck2 className="size-3.5 mr-1" /> Finalize
-                                  </Button>
-                                  <Button
-                                    size="sm"
-                                    variant="outline"
-                                    onClick={() => handleDeleteInvoice(inv._id)}
-                                    className="h-8 text-xs border-rose-200 text-rose-600 hover:bg-rose-50 rounded-lg"
-                                  >
-                                    <Trash2 className="size-3.5 mr-1" /> Delete
-                                  </Button>
-                                </>
+                              {inv.status !== 'cancelled' && (
+                                <Button
+                                  size="sm"
+                                  variant="outline"
+                                  onClick={() => handleEditInvoice(inv)}
+                                  className="h-8 text-xs border-indigo-200 text-indigo-600 hover:bg-indigo-50 rounded-lg"
+                                >
+                                  <Pencil className="size-3.5 mr-1" /> Edit
+                                </Button>
                               )}
+                              {inv.status === 'draft' && (
+                                <Button
+                                  size="sm"
+                                  variant="outline"
+                                  onClick={() => handleFinalizeInvoice(inv._id)}
+                                  className="h-8 text-xs border-emerald-200 text-emerald-600 hover:bg-emerald-50 rounded-lg"
+                                >
+                                  <FileCheck2 className="size-3.5 mr-1" /> Finalize
+                                </Button>
+                              )}
+                              <Button
+                                size="sm"
+                                variant="outline"
+                                onClick={() => handleDeleteInvoice(inv)}
+                                className="h-8 text-xs border-rose-200 text-rose-600 hover:bg-rose-50 rounded-lg"
+                              >
+                                <Trash2 className="size-3.5 mr-1" /> Delete
+                              </Button>
                               <Button
                                 size="sm"
                                 onClick={() => handleDownloadPdf(inv._id)}
@@ -1817,7 +1833,9 @@ export default function InvoicingApp() {
               >
                 <ChevronLeft className="size-5" />
               </button>
-              <h2 className="text-base sm:text-lg font-bold text-slate-900">Create Invoice</h2>
+              <h2 className="text-base sm:text-lg font-bold text-slate-900">
+                {editingInvoiceId ? 'Edit Invoice' : 'Create Invoice'}
+              </h2>
               <button
                 type="button"
                 onClick={() => setShowNewInvoiceModal(false)}
@@ -1960,21 +1978,44 @@ export default function InvoicingApp() {
 
             {/* Sticky Action Footer */}
             <div className="flex items-center justify-between gap-3 border-t border-slate-100 pt-4 shrink-0">
-              <Button
-                variant="outline"
-                onClick={() => handleCreateInvoice(false)}
-                disabled={isSubmitting}
-                className="flex-1 sm:flex-none rounded-2xl border-indigo-200 text-indigo-700 hover:bg-indigo-50 py-3 font-semibold text-xs sm:text-sm"
-              >
-                {isSubmitting ? <Loader2 className="size-4 animate-spin mr-1" /> : 'Save Draft'}
-              </Button>
-              <Button
-                onClick={() => handleCreateInvoice(true)}
-                disabled={isSubmitting}
-                className="flex-1 rounded-2xl bg-emerald-600 hover:bg-emerald-700 text-white py-3 font-semibold text-xs sm:text-sm shadow-sm"
-              >
-                {isSubmitting ? <Loader2 className="size-4 animate-spin mr-1" /> : 'Finalize & Issue Invoice'}
-              </Button>
+              {editingInvoiceId && editingInvoiceStatus === 'finalized' ? (
+                <>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    onClick={() => setShowNewInvoiceModal(false)}
+                    disabled={isSubmitting}
+                    className="flex-1 sm:flex-none rounded-2xl border-slate-200 text-slate-700 hover:bg-slate-50 py-3 font-semibold text-xs sm:text-sm"
+                  >
+                    Cancel
+                  </Button>
+                  <Button
+                    onClick={() => handleCreateInvoice(false)}
+                    disabled={isSubmitting}
+                    className="flex-1 rounded-2xl bg-indigo-600 hover:bg-indigo-700 text-white py-3 font-semibold text-xs sm:text-sm shadow-sm"
+                  >
+                    {isSubmitting ? <Loader2 className="size-4 animate-spin mr-1" /> : 'Update Invoice'}
+                  </Button>
+                </>
+              ) : (
+                <>
+                  <Button
+                    variant="outline"
+                    onClick={() => handleCreateInvoice(false)}
+                    disabled={isSubmitting}
+                    className="flex-1 sm:flex-none rounded-2xl border-indigo-200 text-indigo-700 hover:bg-indigo-50 py-3 font-semibold text-xs sm:text-sm"
+                  >
+                    {isSubmitting ? <Loader2 className="size-4 animate-spin mr-1" /> : editingInvoiceId ? 'Update Draft' : 'Save Draft'}
+                  </Button>
+                  <Button
+                    onClick={() => handleCreateInvoice(true)}
+                    disabled={isSubmitting}
+                    className="flex-1 rounded-2xl bg-emerald-600 hover:bg-emerald-700 text-white py-3 font-semibold text-xs sm:text-sm shadow-sm"
+                  >
+                    {isSubmitting ? <Loader2 className="size-4 animate-spin mr-1" /> : 'Finalize & Issue Invoice'}
+                  </Button>
+                </>
+              )}
             </div>
           </div>
         </div>
@@ -2211,7 +2252,10 @@ export default function InvoicingApp() {
       <button
         onClick={() => {
           setEditingInvoiceId(null)
+          setEditingInvoiceStatus(null)
           setSelectedCustomerId('')
+          setInvoiceDueDate(new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toISOString().split('T')[0])
+          setApplyVat(true)
           setInvoiceItems([{ productId: '', quantity: 1, unitPrice: 0, discount: 0 }])
           setShowNewInvoiceModal(true)
         }}

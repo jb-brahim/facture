@@ -7,6 +7,7 @@ const {
   finalizeInvoice,
   cancelInvoice
 } = require('../services/invoiceService');
+const { deductStockForInvoice, restoreStockForInvoice } = require('../services/stockService');
 const { generateInvoicePDF } = require('../services/pdfService');
 
 // @desc    Create draft invoice
@@ -103,7 +104,7 @@ const getInvoiceById = async (req, res, next) => {
   }
 };
 
-// @desc    Update draft invoice
+// @desc    Update invoice (draft or finalized)
 // @route   PUT /api/invoices/:id
 // @access  Private
 const updateInvoice = async (req, res, next) => {
@@ -117,27 +118,50 @@ const updateInvoice = async (req, res, next) => {
       return sendError(res, 'Invoice not found', 404);
     }
 
-    if (existingInvoice.status !== 'draft') {
+    if (existingInvoice.status === 'cancelled') {
       return sendError(
         res,
-        `Cannot edit a ${existingInvoice.status} invoice. Finalized invoices are locked for accounting safety.`,
+        'Cannot edit a cancelled invoice.',
         400
       );
     }
 
-    // Recalculate totals and snapshots if items or discounts are updated
-    let updateFields = { ...req.body };
-    if (req.body.items || req.body.customerId || req.body.discount !== undefined) {
+    // Build sanitized update fields (do not allow overriding protected fields)
+    const {
+      status: _ignoredStatus,
+      companyId: _ignoredCompany,
+      invoiceNumber: _ignoredNumber,
+      amountPaid: _ignoredPaid,
+      createdBy: _ignoredCreator,
+      ...allowedBody
+    } = req.body;
+    let updateFields = { ...allowedBody };
+
+    const shouldRecalculate =
+      Boolean(req.body.items) ||
+      Boolean(req.body.customerId) ||
+      req.body.discount !== undefined ||
+      req.body.applyVat !== undefined;
+
+    if (shouldRecalculate) {
       const payload = {
         customerId: req.body.customerId || existingInvoice.customerId,
         items: req.body.items || existingInvoice.items,
         discount: req.body.discount !== undefined ? req.body.discount : existingInvoice.discount,
+        applyVat: req.body.applyVat !== undefined ? Boolean(req.body.applyVat) : existingInvoice.applyVat,
         amountPaid: existingInvoice.amountPaid
       };
 
-      const { calculated } = await buildInvoiceData(req.companyId, payload);
+      const { calculated, applyVat } = await buildInvoiceData(req.companyId, payload);
+
+      if (existingInvoice.status === 'finalized' && req.body.items) {
+        await restoreStockForInvoice(existingInvoice, req.companyId, req.user._id);
+        await deductStockForInvoice({ _id: existingInvoice._id, items: calculated.items }, req.companyId, req.user._id);
+      }
+
       updateFields = {
         ...updateFields,
+        applyVat,
         items: calculated.items,
         subtotalHT: calculated.subtotalHT,
         discount: calculated.discount,
@@ -146,6 +170,19 @@ const updateInvoice = async (req, res, next) => {
         totalTTC: calculated.totalTTC,
         amountDue: calculated.amountDue
       };
+
+      if (existingInvoice.status === 'finalized') {
+        const effectiveDueDate = new Date(req.body.dueDate || existingInvoice.dueDate);
+        if (calculated.amountDue <= 0) {
+          updateFields.paymentStatus = 'paid';
+        } else if (existingInvoice.amountPaid > 0) {
+          updateFields.paymentStatus = 'partially_paid';
+        } else if (effectiveDueDate < new Date()) {
+          updateFields.paymentStatus = 'overdue';
+        } else {
+          updateFields.paymentStatus = 'unpaid';
+        }
+      }
     }
 
     const updatedInvoice = await Invoice.findOneAndUpdate(
@@ -234,7 +271,7 @@ const getInvoicePayments = async (req, res, next) => {
   }
 };
 
-// @desc    Delete draft invoice
+// @desc    Delete invoice (draft, finalized, or cancelled)
 // @route   DELETE /api/invoices/:id
 // @access  Private
 const deleteInvoice = async (req, res, next) => {
@@ -244,12 +281,13 @@ const deleteInvoice = async (req, res, next) => {
       return sendError(res, 'Invoice not found', 404);
     }
 
-    if (invoice.status !== 'draft') {
-      return sendError(res, 'Only draft invoices can be deleted. Finalized invoices should be cancelled.', 400);
+    if (invoice.status === 'finalized') {
+      await restoreStockForInvoice(invoice, req.companyId, req.user._id);
     }
 
+    await Payment.deleteMany({ invoiceId: invoice._id, companyId: req.companyId });
     await Invoice.deleteOne({ _id: req.params.id, companyId: req.companyId });
-    return sendSuccess(res, null, 'Draft invoice deleted successfully');
+    return sendSuccess(res, null, 'Invoice deleted successfully');
   } catch (error) {
     next(error);
   }

@@ -369,4 +369,74 @@ describe('Invoicing & Billing Management System Integration Tests', () => {
       expect(pdfRes.headers['content-type']).toBe('application/pdf');
     });
   });
+
+  describe('6. Update & Delete Finalized Invoice', () => {
+    it('should update a finalized invoice (recalculating totals and applyVat) and delete it', async () => {
+      await setupCompaniesAndUsers();
+
+      const custRes = await request(app)
+        .post('/api/customers')
+        .set('Authorization', `Bearer ${tokenA}`)
+        .send({ name: 'Editable Client' });
+      const customerId = custRes.body.data._id;
+
+      const prodRes = await request(app)
+        .post('/api/products')
+        .set('Authorization', `Bearer ${tokenA}`)
+        .send({
+          name: 'Consulting Hour',
+          unit: 'hour',
+          sellingPrice: 100,
+          vatRate: 19,
+          trackStock: false
+        });
+      const productId = prodRes.body.data._id;
+
+      const invRes = await request(app)
+        .post('/api/invoices')
+        .set('Authorization', `Bearer ${tokenA}`)
+        .send({
+          customerId,
+          dueDate: '2026-12-31',
+          applyVat: true,
+          items: [{ productId, quantity: 2 }]
+        });
+      const invoiceId = invRes.body.data._id;
+
+      const finRes = await request(app)
+        .post(`/api/invoices/${invoiceId}/finalize`)
+        .set('Authorization', `Bearer ${tokenA}`);
+      expect(finRes.statusCode).toBe(200);
+      const assignedNumber = finRes.body.data.invoiceNumber;
+
+      // Update finalized invoice: quantity 2 -> 3 and applyVat true -> false
+      const updRes = await request(app)
+        .put(`/api/invoices/${invoiceId}`)
+        .set('Authorization', `Bearer ${tokenA}`)
+        .send({
+          customerId,
+          dueDate: '2026-12-31',
+          applyVat: false,
+          items: [{ productId, quantity: 3 }]
+        });
+
+      expect(updRes.statusCode).toBe(200);
+      expect(updRes.body.data.status).toBe('finalized');
+      expect(updRes.body.data.invoiceNumber).toBe(assignedNumber);
+      expect(updRes.body.data.applyVat).toBe(false);
+      expect(updRes.body.data.vatTotal).toBe(0);
+      expect(updRes.body.data.totalTTC).toBe(300);
+
+      // Delete finalized invoice
+      const delRes = await request(app)
+        .delete(`/api/invoices/${invoiceId}`)
+        .set('Authorization', `Bearer ${tokenA}`);
+      expect(delRes.statusCode).toBe(200);
+
+      const getAfterDel = await request(app)
+        .get(`/api/invoices/${invoiceId}`)
+        .set('Authorization', `Bearer ${tokenA}`);
+      expect(getAfterDel.statusCode).toBe(404);
+    });
+  });
 });
