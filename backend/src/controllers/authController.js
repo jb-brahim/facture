@@ -3,7 +3,17 @@ const jwt = require('jsonwebtoken');
 const env = require('../config/env');
 const User = require('../models/User');
 const Company = require('../models/Company');
+const Counter = require('../models/Counter');
 const { sendSuccess, sendError } = require('../utils/response');
+
+const attachNextInvoiceNumber = async (company) => {
+  if (!company) return company;
+  const year = new Date().getFullYear();
+  const counter = await Counter.findOne({ companyId: company._id, year });
+  const data = company.toObject();
+  data.nextInvoiceNumber = (counter?.seq || 0) + 1;
+  return data;
+};
 
 const generateToken = (user) => {
   return jwt.sign(
@@ -82,7 +92,8 @@ const login = async (req, res, next) => {
       return sendError(res, 'Invalid credentials', 401);
     }
 
-    const company = await Company.findById(user.companyId);
+    const companyDoc = await Company.findById(user.companyId);
+    const company = await attachNextInvoiceNumber(companyDoc);
     const token = generateToken(user);
 
     return sendSuccess(res, {
@@ -107,7 +118,8 @@ const login = async (req, res, next) => {
 const getMe = async (req, res, next) => {
   try {
     const user = await User.findById(req.user._id).select('-password');
-    const company = await Company.findById(req.companyId);
+    const companyDoc = await Company.findById(req.companyId);
+    const company = await attachNextInvoiceNumber(companyDoc);
 
     return sendSuccess(res, { user, company }, 'User profile retrieved');
   } catch (error) {

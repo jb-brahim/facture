@@ -552,6 +552,7 @@ export default function InvoicingApp() {
   const [compCurrency, setCompCurrency] = useState('TND')
   const [compVatRate, setCompVatRate] = useState('19')
   const [compPrefix, setCompPrefix] = useState('INV')
+  const [compNextNumber, setCompNextNumber] = useState('1')
 
   useEffect(() => {
     if (company) {
@@ -564,6 +565,7 @@ export default function InvoicingApp() {
       setCompCurrency(company.defaultCurrency || 'TND')
       setCompVatRate(company.defaultVatRate ? company.defaultVatRate.toString() : '19')
       setCompPrefix(company.invoicePrefix || 'INV')
+      setCompNextNumber(company.nextInvoiceNumber ? company.nextInvoiceNumber.toString() : '1')
     }
   }, [company])
 
@@ -604,12 +606,13 @@ export default function InvoicingApp() {
   const loadWorkspaceData = async () => {
     setLoading(true)
     try {
-      const [dashRes, invRes, custRes, prodRes, repRes] = await Promise.all([
+      const [dashRes, invRes, custRes, prodRes, repRes, compRes] = await Promise.all([
         dashboardApi.getSummary().catch(() => null),
         invoiceApi.getAll().catch(() => null),
         customerApi.getAll().catch(() => null),
         productApi.getAll().catch(() => null),
         dashboardApi.getSalesReport().catch(() => null),
+        companyApi.get().catch(() => null),
       ])
 
       if (dashRes?.data) setDashboardData(dashRes.data)
@@ -617,6 +620,7 @@ export default function InvoicingApp() {
       if (custRes?.data) setCustomers(custRes.data)
       if (prodRes?.data) setProducts(prodRes.data)
       if (repRes?.data) setReports(repRes.data)
+      if (compRes?.data) setCompany(compRes.data)
     } catch (e) {
       console.error('Failed to load workspace data', e)
     } finally {
@@ -812,6 +816,7 @@ export default function InvoicingApp() {
     setIsSubmitting(true)
     try {
       const parsedVat = parseFloat(compVatRate)
+      const parsedNextNum = parseInt(compNextNumber, 10)
       const res = await companyApi.update({
         name: compName.trim(),
         taxId: compTaxId.trim(),
@@ -822,6 +827,7 @@ export default function InvoicingApp() {
         defaultCurrency: compCurrency,
         defaultVatRate: Number.isNaN(parsedVat) ? 19 : parsedVat,
         invoicePrefix: compPrefix.trim(),
+        nextInvoiceNumber: Number.isNaN(parsedNextNum) || parsedNextNum < 1 ? 1 : parsedNextNum,
       })
       if (res.data) {
         setCompany(res.data)
@@ -1757,6 +1763,34 @@ export default function InvoicingApp() {
                       className="mt-1 w-full rounded-xl border border-slate-200 p-3 text-sm font-semibold uppercase focus:border-indigo-500 focus:outline-none focus:ring-1 focus:ring-indigo-500"
                     />
                   </div>
+                </div>
+
+                <div>
+                  <label className="text-xs font-semibold text-slate-600">Next Invoice Number</label>
+                  <div className="mt-1 flex items-center gap-2">
+                    <input
+                      type="number"
+                      min="1"
+                      required
+                      value={compNextNumber}
+                      onChange={(e: any) => setCompNextNumber(e.target.value)}
+                      className="w-full rounded-xl border border-slate-200 p-3 text-sm font-semibold focus:border-indigo-500 focus:outline-none focus:ring-1 focus:ring-indigo-500"
+                    />
+                    <Button
+                      type="button"
+                      variant="outline"
+                      onClick={() => setCompNextNumber('1')}
+                      className="h-[46px] shrink-0 rounded-xl border-indigo-200 px-4 text-xs font-semibold text-indigo-600 hover:bg-indigo-50"
+                    >
+                      Reset to 1
+                    </Button>
+                  </div>
+                  <p className="mt-1 text-[11px] text-slate-400">
+                    Next finalized invoice will be numbered{' '}
+                    <span className="font-mono font-semibold text-slate-600">
+                      {(compPrefix || 'INV').toUpperCase()}-{new Date().getFullYear()}-{String(Math.max(1, parseInt(compNextNumber, 10) || 1)).padStart(6, '0')}
+                    </span>
+                  </p>
                 </div>
 
                 <div className="grid grid-cols-2 gap-4">

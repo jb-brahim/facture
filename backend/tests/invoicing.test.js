@@ -454,4 +454,45 @@ describe('Invoicing & Billing Management System Integration Tests', () => {
       expect(amountToFrenchWords(71.5, 'TND')).toBe('soixante et onze Dinars et cinq cents millimes');
     });
   });
+
+  describe('8. Reset Invoice Sequence Counter', () => {
+    it('should reset nextInvoiceNumber to 1 via company settings', async () => {
+      await setupCompaniesAndUsers();
+
+      const custRes = await request(app)
+        .post('/api/customers')
+        .set('Authorization', `Bearer ${tokenA}`)
+        .send({ name: 'Counter Client' });
+      const prodRes = await request(app)
+        .post('/api/products')
+        .set('Authorization', `Bearer ${tokenA}`)
+        .send({ name: 'Counter Item', sellingPrice: 10, trackStock: false });
+
+      const inv1 = await request(app)
+        .post('/api/invoices')
+        .set('Authorization', `Bearer ${tokenA}`)
+        .send({ customerId: custRes.body.data._id, items: [{ productId: prodRes.body.data._id, quantity: 1 }] });
+      const fin1 = await request(app)
+        .post(`/api/invoices/${inv1.body.data._id}/finalize`)
+        .set('Authorization', `Bearer ${tokenA}`);
+      expect(fin1.body.data.invoiceNumber).toMatch(/-000001$/);
+
+      // Reset nextInvoiceNumber back to 1
+      const resetRes = await request(app)
+        .put('/api/company')
+        .set('Authorization', `Bearer ${tokenA}`)
+        .send({ nextInvoiceNumber: 1 });
+      expect(resetRes.statusCode).toBe(200);
+      expect(resetRes.body.data.nextInvoiceNumber).toBe(1);
+
+      const inv2 = await request(app)
+        .post('/api/invoices')
+        .set('Authorization', `Bearer ${tokenA}`)
+        .send({ customerId: custRes.body.data._id, items: [{ productId: prodRes.body.data._id, quantity: 1 }] });
+      const fin2 = await request(app)
+        .post(`/api/invoices/${inv2.body.data._id}/finalize`)
+        .set('Authorization', `Bearer ${tokenA}`);
+      expect(fin2.body.data.invoiceNumber).toMatch(/-000001$/);
+    });
+  });
 });

@@ -97,6 +97,7 @@ export const companyApi = {
     defaultCurrency?: string;
     defaultVatRate?: number;
     invoicePrefix?: string;
+    nextInvoiceNumber?: number;
   }) => apiRequest('/company', { method: 'PUT', body: JSON.stringify(payload) }),
 };
 
