@@ -15,8 +15,8 @@ const renderModernPDF = (doc, data) => {
   // Invoice Number Header Right
   doc.fillColor('#2980B9').fontSize(20).text('FACTURE', 350, 40, { align: 'right' });
   doc.fillColor('#34495E').fontSize(10)
-     .text(`# ${invoice.invoiceNumber || 'DRAFT'}`, 350, 65, { align: 'right' })
-     .text(`Date: ${new Date(invoice.invoiceDate).toLocaleDateString()}`, 350, 80, { align: 'right' });
+     .text(`# ${invoice.invoiceNumber || 'BROUILLON'}`, 350, 65, { align: 'right' })
+     .text(`Date : ${new Date(invoice.invoiceDate).toLocaleDateString('fr-FR')}`, 350, 80, { align: 'right' });
 
   // Bill To Box
   doc.rect(50, 115, 500, 65).fill('#F8F9FA');
@@ -52,7 +52,8 @@ const renderModernPDF = (doc, data) => {
   doc.fillColor('#2C3E50');
   invoice.items.forEach(item => {
     const refStr = item.reference || '—';
-    const unitStr = item.unit || item.productId?.unit || 'unit';
+    const rawUnit = item.unit || item.productId?.unit || 'unité';
+    const unitStr = rawUnit === 'unit' ? 'unité' : rawUnit;
     if (applyVat) {
       doc.text(refStr, 60, y, { width: 75 })
          .text(item.productName, 140, y, { width: 145 })
